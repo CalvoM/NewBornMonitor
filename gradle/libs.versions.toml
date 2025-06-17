@@ -10,6 +10,9 @@ activityCompose = "1.8.0"
 composeBom = "2025.05.00"
 room = "2.7.1"
 material3 = "1.4.0-alpha14"
+lifecycleCompose = "2.9.1"
+lifecycleComposeArch = "2.2.0"
+nav = "2.9.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,6 +34,8 @@ room-runtime = {module="androidx.room:room-runtime", version.ref="room"}
 room-compiler = {module="androidx.room:room-compiler", version.ref="room"}
 room-ktx = {module="androidx.room:room-ktx", version.ref="room"}
 room-testing = {module="androidx.room:room-testing", version.ref="room"}
+androidx-lifecycle-viewmodel-compose = {group = "androidx.lifecycle", name="lifecycle-viewmodel-compose", version.ref="lifecycleCompose"}
+androidx-navigation-compose = {group="androidx.navigation", name="navigation-compose", version.ref="nav"}
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
