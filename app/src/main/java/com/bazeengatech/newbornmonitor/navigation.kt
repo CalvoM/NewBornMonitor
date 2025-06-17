@@ -1,0 +1,49 @@
+package com.bazeengatech.newbornmonitor
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.navigation.NavHostController
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+
+/**
+ * Interface to describe the navigation destinations for the app
+ */
+interface NavigationDestination {
+    /**
+     * Unique name to define the path for a composable
+     */
+    val route: String
+
+    /**
+     * String resource id to that contains title to be displayed for the screen.
+     */
+    val titleRes: Int
+}
+
+@Composable
+fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostController){
+    NavHost(navController = navHostController, startDestination = WelcomeScreenDestination.route,modifier=modifier){
+        composable(route= WelcomeScreenDestination.route) {
+            WelcomeScreen(modifier, onContinue = {
+                navHostController.navigate(HomeScreenDestination.route){
+                    popUpTo(WelcomeScreenDestination.route){inclusive = true}
+                }
+            })
+        }
+        composable(route= "${HomeScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") {type = NavType.IntType  }))
+        { backStackEntry ->
+            val viewModel: HomeScreenViewModel = viewModel(factory= AppViewModelProvider.Factory)
+            val baby = viewModel.baby
+            baby?.let{
+                HomeScreen(modifier, it)
+            }
+//            HomeScreen(modifier, baby)
+        }
+    }
+}

@@ -50,7 +50,7 @@ fun NewBornMonitorApp(){
             }
         } else {
             val firstBaby: Baby = babiesUIState.babies.first()
-            val homeRoute: String = "${HomeScreenDestination.route}/${firstBaby.id}"
+            val homeRoute = "${HomeScreenDestination.route}/${firstBaby.id}"
             navController.navigate(homeRoute) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
             }
