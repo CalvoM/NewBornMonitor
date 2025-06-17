@@ -58,11 +58,6 @@ fun NewBornMonitorApp(){
     }
     Scaffold(modifier = Modifier.fillMaxSize(), topBar = {NewBornMonitorAppBar()} ){
             innerPadding ->
-//        if(babiesUIState.babies.isEmpty()){
-//            WelcomeScreen(modifier = Modifier.padding(innerPadding))
-//        }else{
-//            HomeScreen(modifier = Modifier.padding(innerPadding))
-//        }
         NewBornNavHost(modifier = Modifier.padding(innerPadding),navController)
     }
 }
