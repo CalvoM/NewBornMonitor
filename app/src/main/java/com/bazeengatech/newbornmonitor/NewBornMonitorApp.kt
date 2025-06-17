@@ -13,7 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.rememberNavController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,8 +40,29 @@ fun NewBornMonitorAppBar(modifier: Modifier = Modifier){
 
 @Composable
 fun NewBornMonitorApp(){
+    val viewModel: WelcomeScreenViewModel = viewModel(factory= AppViewModelProvider.Factory)
+    val babiesUIState by viewModel.babiesUIState.collectAsState()
+    val navController = rememberNavController()
+    LaunchedEffect(babiesUIState.babies) {
+        if (babiesUIState.babies.isEmpty()) {
+            navController.navigate(WelcomeScreenDestination.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+            }
+        } else {
+            val firstBaby: Baby = babiesUIState.babies.first()
+            val homeRoute: String = "${HomeScreenDestination.route}/${firstBaby.id}"
+            navController.navigate(homeRoute) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+            }
+        }
+    }
     Scaffold(modifier = Modifier.fillMaxSize(), topBar = {NewBornMonitorAppBar()} ){
-        innerPadding ->
-        WelcomeScreen(modifier = Modifier.padding(innerPadding))
+            innerPadding ->
+//        if(babiesUIState.babies.isEmpty()){
+//            WelcomeScreen(modifier = Modifier.padding(innerPadding))
+//        }else{
+//            HomeScreen(modifier = Modifier.padding(innerPadding))
+//        }
+        NewBornNavHost(modifier = Modifier.padding(innerPadding),navController)
     }
 }
