@@ -1,8 +1,6 @@
 package com.bazeengatech.newbornmonitor
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.navigation.NavHostController
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,7 +41,6 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
             baby?.let{
                 HomeScreen(modifier, it)
             }
-//            HomeScreen(modifier, baby)
         }
     }
 }
