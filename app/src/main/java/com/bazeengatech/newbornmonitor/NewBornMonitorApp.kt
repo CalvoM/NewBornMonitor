@@ -3,6 +3,8 @@ package com.bazeengatech.newbornmonitor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -22,17 +24,21 @@ import androidx.navigation.compose.rememberNavController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewBornMonitorAppBar(modifier: Modifier = Modifier){
+fun NewBornMonitorAppBar(
+    modifier: Modifier = Modifier,
+    title: String = "",
+    navigateBack: ()->Unit = {}
+){
     TopAppBar(
-       title = { Text("NewBorn Monitor ")},
+       title = { Text(title)},
         modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             titleContentColor = MaterialTheme.colorScheme.primary,
         ),
         navigationIcon = {
-            IconButton(onClick = {}) {
-                Icon(imageVector = Icons.Filled.Menu, contentDescription = "Here")
+            IconButton(onClick = navigateBack) {
+                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Here")
             }
         }
     )
@@ -56,8 +62,5 @@ fun NewBornMonitorApp(){
             }
         }
     }
-    Scaffold(modifier = Modifier.fillMaxSize(), topBar = {NewBornMonitorAppBar()} ){
-            innerPadding ->
-        NewBornNavHost(modifier = Modifier.padding(innerPadding),navController)
-    }
+        NewBornNavHost(modifier = Modifier,navController)
 }

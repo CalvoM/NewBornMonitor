@@ -13,6 +13,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -36,9 +37,11 @@ interface BabyDao{
     suspend fun update(baby:Baby)
 }
 
-@Database(entities = [Baby::class], version=3)
+@Database(entities = [Baby::class, SleepingRecord::class], version=1)
+@TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
     abstract fun babyDao(): BabyDao
+    abstract fun sleepingRecordDao(): SleepingRecordDao
    companion object{
        @Volatile
        private var Instance: NewBornDatabase? = null

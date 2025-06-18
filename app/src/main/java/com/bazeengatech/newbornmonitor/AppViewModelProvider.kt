@@ -14,6 +14,9 @@ object AppViewModelProvider {
         initializer {
             HomeScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.babyRepository)
         }
+        initializer {
+            SleepingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.sleepingRecordRepository)
+        }
     }
 }
 fun CreationExtras.NewBornMonitorApplication(): NewBornMonitorApplication =

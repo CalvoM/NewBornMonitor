@@ -5,11 +5,15 @@ import android.content.Context
 
 interface AppContainer{
     val babyRepository: BabyRepository
+    val sleepingRecordRepository: SleepingRecordRepository
 }
 
 class AppDataContainer(private val context: Context): AppContainer {
     override val babyRepository: BabyRepository by lazy{
         OfflineBabyRepository(NewBornDatabase.getDB(context).babyDao())
+    }
+    override val sleepingRecordRepository: SleepingRecordRepository by lazy{
+        OfflineSleepingRecordRepository(NewBornDatabase.getDB(context).sleepingRecordDao())
     }
 }
 

@@ -34,13 +34,36 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
                 }
             })
         }
-        composable(route= "${HomeScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") {type = NavType.IntType  }))
+        composable(route= "${HomeScreenDestination.route}?babyID={babyID}", arguments = listOf(navArgument("babyID") {type = NavType.IntType  }))
         { backStackEntry ->
             val viewModel: HomeScreenViewModel = viewModel(factory= AppViewModelProvider.Factory)
             val baby = viewModel.baby
             baby?.let{
-                HomeScreen(modifier, it)
+                HomeScreen(modifier,
+                            it,
+                            onRecordFeeding = {
+                                navHostController.navigate("${FeedingScreenDestination.route}/${baby.id}"){}
+                            },
+                            onRecordSleeping = {
+                                navHostController.navigate("${SleepingScreenDestination.route}/${baby.id}"){}
+                            },
+                            onCaptureMilestone = {
+                                navHostController.navigate("${CaptureMilestoneScreenDestination.route}/${baby.id}"){}
+                            },
+                )
             }
+        }
+        composable(route="${FeedingScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
+        {
+           FeedingScreen(modifier, navigateBack = {navHostController.popBackStack()})
+        }
+        composable(route="${SleepingScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
+        {
+            SleepingScreen(modifier, navigateBack = {navHostController.popBackStack()})
+        }
+        composable(route="${CaptureMilestoneScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
+        {
+            CaptureMilestoneScreen(modifier,navigateBack = {navHostController.popBackStack()})
         }
     }
 }
