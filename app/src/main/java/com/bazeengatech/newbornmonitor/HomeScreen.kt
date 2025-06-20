@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,7 +44,7 @@ fun HomeAppBar(
         modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.primary,
+            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
         navigationIcon = {
             IconButton(onClick = {}) {
@@ -64,7 +63,7 @@ fun HomeScreen(
     onRecordSleeping: () -> Unit,
     onCaptureMilestone: () -> Unit,
 ){
-    Scaffold(modifier = Modifier.fillMaxSize(), topBar = {HomeAppBar()} ){
+    Scaffold(modifier = Modifier.fillMaxSize(), topBar = {HomeAppBar(title = "Welcome, ${baby.name}")} ){
             innerPadding ->
         HomeScreenComponents(
             modifier.padding(innerPadding),
@@ -115,7 +114,7 @@ fun HomeScreenComponents(
                 onClick = onRecordFeeding,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(
                     "Record Breastfeeding Time 🍼",
@@ -128,7 +127,7 @@ fun HomeScreenComponents(
                 onClick = onRecordSleeping,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(
                     "Record Sleeping Time 😴",
@@ -141,7 +140,7 @@ fun HomeScreenComponents(
                 onClick = onCaptureMilestone,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(
                     "Capture Milestone 📸",

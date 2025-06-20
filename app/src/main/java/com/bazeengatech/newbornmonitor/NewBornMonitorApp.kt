@@ -1,11 +1,7 @@
 package com.bazeengatech.newbornmonitor
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,13 +30,13 @@ fun NewBornMonitorAppBar(
         modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.primary,
+            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
         navigationIcon = {
             IconButton(onClick = navigateBack) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Here")
             }
-        }
+        },
     )
 }
 
@@ -56,7 +52,7 @@ fun NewBornMonitorApp(){
             }
         } else {
             val firstBaby: Baby = babiesUIState.babies.first()
-            val homeRoute = "${HomeScreenDestination.route}/${firstBaby.id}"
+            val homeRoute = "${HomeScreenDestination.route}?babyID=${firstBaby.id}"
             navController.navigate(homeRoute) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
             }

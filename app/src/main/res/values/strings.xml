@@ -5,4 +5,5 @@
     <string name="feeding_screen_title">Feeding</string>
     <string name="sleeping_screen_title">Sleeping</string>
     <string name="capture_milestone_title">Milestone</string>
+    <string name="sleep_recording_title">Sleeping</string>
 </resources>

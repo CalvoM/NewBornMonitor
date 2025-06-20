@@ -34,7 +34,13 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
                 }
             })
         }
-        composable(route= "${HomeScreenDestination.route}?babyID={babyID}", arguments = listOf(navArgument("babyID") {type = NavType.IntType  }))
+        composable(
+            route= "${HomeScreenDestination.route}?babyID={babyID}",
+            arguments = listOf(
+                navArgument("babyID") {
+                    type = NavType.IntType
+                    defaultValue = 0
+                }))
         { backStackEntry ->
             val viewModel: HomeScreenViewModel = viewModel(factory= AppViewModelProvider.Factory)
             val baby = viewModel.baby
@@ -59,11 +65,20 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
         }
         composable(route="${SleepingScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
         {
-            SleepingScreen(modifier, navigateBack = {navHostController.popBackStack()})
+            SleepingScreen(
+                modifier,
+                navigateBack = {navHostController.popBackStack()},
+                onStartSleep = {
+                    navHostController.navigate(SleepRecordingScreenDestination.route)
+                }
+            )
         }
         composable(route="${CaptureMilestoneScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
         {
             CaptureMilestoneScreen(modifier,navigateBack = {navHostController.popBackStack()})
+        }
+        composable(route = SleepRecordingScreenDestination.route) {
+            SleepRecordingScreen(navigateBack = {navHostController.popBackStack()})
         }
     }
 }

@@ -37,7 +37,7 @@ interface BabyDao{
     suspend fun update(baby:Baby)
 }
 
-@Database(entities = [Baby::class, SleepingRecord::class], version=1)
+@Database(entities = [Baby::class, SleepingRecord::class], version=2)
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
     abstract fun babyDao(): BabyDao

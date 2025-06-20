@@ -64,4 +64,5 @@ dependencies {
     testImplementation(libs.room.testing)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.google.fonts)
 }
