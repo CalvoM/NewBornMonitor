@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class SleepingScreenViewModel(
     savedStateHandle: SavedStateHandle,
@@ -15,4 +16,16 @@ class SleepingScreenViewModel(
     var sleepingRecords = sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId)
         .filterNotNull()
         .stateIn(scope=viewModelScope, SharingStarted.WhileSubscribed(0), null)
+
+    fun addRecord(record: SleepingRecord){
+        viewModelScope.launch {
+            sleepingRecordRepository.addSleepingRecord(record)
+        }
+    }
+
+    fun updateRecord(record: SleepingRecord){
+        viewModelScope.launch {
+            sleepingRecordRepository.updateSleepingRecord(record)
+        }
+    }
 }

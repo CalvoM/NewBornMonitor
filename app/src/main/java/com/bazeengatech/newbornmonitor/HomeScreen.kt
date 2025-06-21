@@ -28,11 +28,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.Serializable
 
-object HomeScreenDestination: NavigationDestination{
-    override val route = "home"
-    override val titleRes = R.string.home_title
+@Serializable
+data class HomeScreenRoute(val babyID: Int = 0)
+
+object HomeScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
+        get() = R.string.home_title
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeAppBar(

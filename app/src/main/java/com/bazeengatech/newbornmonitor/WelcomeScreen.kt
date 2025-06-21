@@ -31,10 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
+import kotlinx.serialization.Serializable
 
-object WelcomeScreenDestination: NavigationDestination{
-    override val route = "welcome"
-    override val titleRes = R.string.welcome_title
+@Serializable
+object WelcomeScreenRoute
+
+object WelcomeScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
+        get() = R.string.welcome_title
 }
 
 

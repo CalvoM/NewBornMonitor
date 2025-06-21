@@ -8,11 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import kotlinx.serialization.Serializable
 
-object CaptureMilestoneScreenDestination: NavigationDestination{
-    override val route: String
-        get() = "capture_milestone"
-    override val titleRes: Int
+
+@Serializable
+data class CaptureMilestoneScreenRoute(val babyID: Int)
+
+object CaptureMilestoneScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
         get() = R.string.capture_milestone_title
 }
 
@@ -24,7 +27,7 @@ fun CaptureMilestoneScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            NewBornMonitorAppBar(modifier, title= stringResource(CaptureMilestoneScreenDestination.titleRes), navigateBack=navigateBack)
+            NewBornMonitorAppBar(modifier, title= stringResource(CaptureMilestoneScreenOptions.appBarTitle), navigateBack=navigateBack)
         })
     {innerPadding ->
         CaptureMilestoneScreenComponents(modifier.padding(innerPadding))

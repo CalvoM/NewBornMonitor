@@ -18,6 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 
+interface ScreenOptions {
+    val appBarTitle: Int
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewBornMonitorAppBar(
@@ -47,12 +51,12 @@ fun NewBornMonitorApp(){
     val navController = rememberNavController()
     LaunchedEffect(babiesUIState.babies) {
         if (babiesUIState.babies.isEmpty()) {
-            navController.navigate(WelcomeScreenDestination.route) {
+            navController.navigate(WelcomeScreenRoute) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
             }
         } else {
             val firstBaby: Baby = babiesUIState.babies.first()
-            val homeRoute = "${HomeScreenDestination.route}?babyID=${firstBaby.id}"
+            val homeRoute = HomeScreenRoute(firstBaby.id)
             navController.navigate(homeRoute) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
             }

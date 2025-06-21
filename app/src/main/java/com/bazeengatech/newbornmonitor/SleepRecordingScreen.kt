@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.Serializable
 
-object SleepRecordingScreenDestination: NavigationDestination{
-    override val route: String
-        get() = "sleep_recording_screen"
-    override val titleRes: Int
+@Serializable
+data class SleepingRecordScreenRoute(val babyID: Int)
+
+object SleepRecordingScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
         get() = R.string.sleep_recording_title
 }
 
@@ -36,23 +38,26 @@ object SleepRecordingScreenDestination: NavigationDestination{
 fun SleepRecordingScreen(
     modifier: Modifier = Modifier,
     navigateBack: ()->Unit = {},
-    timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory)
+    timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory),
 ){
     val timerValue by timerViewModel.timer.collectAsState()
+    val timerIsPaused by timerViewModel.isPaused.collectAsState()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             NewBornMonitorAppBar(
                 modifier,
-                title= stringResource(SleepRecordingScreenDestination.titleRes), navigateBack=navigateBack)
+                title= stringResource(SleepRecordingScreenOptions.appBarTitle), navigateBack=navigateBack)
         },
     )
     {innerPadding ->
             SleepRecordingScreenComponents(
                 modifier = Modifier.padding(innerPadding),
                 timerValue = timerValue,
+                isTimerPaused = timerIsPaused,
                 onStart = {timerViewModel.startTimer()},
-                onStop = { timerViewModel.stopTimer() }
+                onStopAndSave = { timerViewModel.pauseTimer() },
+                onReset = {timerViewModel.stopTimer()}
             )
         }
 }
@@ -61,9 +66,12 @@ fun SleepRecordingScreen(
 @Composable
 fun SleepRecordingScreenComponents(
     modifier: Modifier = Modifier,
+    sleepingScreenViewModel: SleepingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory),
     timerValue: Long = 0L,
+    isTimerPaused: Boolean = true,
     onStart: () -> Unit = {},
-    onStop: () -> Unit ={}
+    onStopAndSave: () -> Unit = {},
+    onReset: () -> Unit = {},
 ){
     Box(
         modifier = modifier
@@ -84,7 +92,8 @@ fun SleepRecordingScreenComponents(
         )
         Button(
             onClick = {onStart()},
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom=64.dp),
+            enabled = isTimerPaused,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom=108.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
@@ -95,13 +104,27 @@ fun SleepRecordingScreenComponents(
             )
         }
         Button(
-            onClick = {onStop()},
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp),
+            onClick = {onStopAndSave()},
+            enabled = timerValue > 0,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom = 56.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
             Text(
-                text = "STOP",
+                text = "STOP & SAVE",
+                modifier = Modifier,
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        }
+        Button(
+            onClick = {onReset()},
+            enabled = timerValue > 0,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom = 4.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        ) {
+            Text(
+                text = "RESET",
                 modifier = Modifier,
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )

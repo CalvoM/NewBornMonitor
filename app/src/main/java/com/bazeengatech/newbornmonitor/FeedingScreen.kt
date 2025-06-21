@@ -8,10 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import kotlinx.serialization.Serializable
 
-object FeedingScreenDestination: NavigationDestination{
-    override val route = "feeding_screen"
-    override val titleRes = R.string.feeding_screen_title
+@Serializable
+data class FeedingScreenRoute(val babyID: Int)
+
+object FeedingScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
+        get() = R.string.feeding_screen_title
 }
 
 @Composable
@@ -19,7 +23,7 @@ fun FeedingScreen(modifier: Modifier = Modifier, navigateBack: ()->Unit = {}){
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                NewBornMonitorAppBar(modifier, title= stringResource(FeedingScreenDestination.titleRes),navigateBack=navigateBack)
+                NewBornMonitorAppBar(modifier, title= stringResource(FeedingScreenOptions.appBarTitle),navigateBack=navigateBack)
             })
         {innerPadding ->
         FeedingScreenComponents(modifier.padding(innerPadding))

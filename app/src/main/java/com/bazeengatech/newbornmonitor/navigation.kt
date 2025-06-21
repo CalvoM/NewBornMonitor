@@ -8,76 +8,52 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-
-/**
- * Interface to describe the navigation destinations for the app
- */
-interface NavigationDestination {
-    /**
-     * Unique name to define the path for a composable
-     */
-    val route: String
-
-    /**
-     * String resource id to that contains title to be displayed for the screen.
-     */
-    val titleRes: Int
-}
+import kotlinx.serialization.Serializable
 
 @Composable
 fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostController){
-    NavHost(navController = navHostController, startDestination = WelcomeScreenDestination.route,modifier=modifier){
-        composable(route= WelcomeScreenDestination.route) {
+    NavHost(navController = navHostController, startDestination = WelcomeScreenRoute,modifier=modifier){
+        composable<WelcomeScreenRoute>{
             WelcomeScreen(modifier, onContinue = {
-                navHostController.navigate(HomeScreenDestination.route){
-                    popUpTo(WelcomeScreenDestination.route){inclusive = true}
+                navHostController.navigate(HomeScreenRoute()){
+                    popUpTo(WelcomeScreenRoute){inclusive = true}
                 }
             })
         }
-        composable(
-            route= "${HomeScreenDestination.route}?babyID={babyID}",
-            arguments = listOf(
-                navArgument("babyID") {
-                    type = NavType.IntType
-                    defaultValue = 0
-                }))
-        { backStackEntry ->
+        composable<HomeScreenRoute>{ backStackEntry ->
             val viewModel: HomeScreenViewModel = viewModel(factory= AppViewModelProvider.Factory)
             val baby = viewModel.baby
             baby?.let{
                 HomeScreen(modifier,
                             it,
                             onRecordFeeding = {
-                                navHostController.navigate("${FeedingScreenDestination.route}/${baby.id}"){}
+                                navHostController.navigate(FeedingScreenRoute(baby.id)){}
                             },
                             onRecordSleeping = {
-                                navHostController.navigate("${SleepingScreenDestination.route}/${baby.id}"){}
+                                navHostController.navigate(SleepingScreenRoute(baby.id)){}
                             },
                             onCaptureMilestone = {
-                                navHostController.navigate("${CaptureMilestoneScreenDestination.route}/${baby.id}"){}
+                                navHostController.navigate(CaptureMilestoneScreenRoute(baby.id)){}
                             },
                 )
             }
         }
-        composable(route="${FeedingScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
-        {
+        composable<FeedingScreenRoute>{
            FeedingScreen(modifier, navigateBack = {navHostController.popBackStack()})
         }
-        composable(route="${SleepingScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
-        {
+        composable<SleepingScreenRoute>{
             SleepingScreen(
                 modifier,
                 navigateBack = {navHostController.popBackStack()},
                 onStartSleep = {
-                    navHostController.navigate(SleepRecordingScreenDestination.route)
+                    navHostController.navigate(SleepingRecordScreenRoute(0))
                 }
             )
         }
-        composable(route="${CaptureMilestoneScreenDestination.route}/{babyID}", arguments = listOf(navArgument("babyID") { type = NavType.IntType  }))
-        {
+        composable<CaptureMilestoneScreenRoute>{
             CaptureMilestoneScreen(modifier,navigateBack = {navHostController.popBackStack()})
         }
-        composable(route = SleepRecordingScreenDestination.route) {
+        composable<SleepingRecordScreenRoute>() {
             SleepRecordingScreen(navigateBack = {navHostController.popBackStack()})
         }
     }

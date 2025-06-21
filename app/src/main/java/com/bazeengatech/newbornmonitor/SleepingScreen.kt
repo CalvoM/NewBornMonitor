@@ -27,11 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.Serializable
 
-object SleepingScreenDestination: NavigationDestination{
-    override val route: String
-        get() = "sleeping_screen"
-    override val titleRes: Int
+@Serializable
+data class SleepingScreenRoute(val babyID: Int)
+
+object SleepingScreenOptions: ScreenOptions{
+    override val appBarTitle: Int
         get() = R.string.sleeping_screen_title
 }
 @Composable
@@ -46,7 +48,7 @@ fun SleepingScreen(
         topBar = {
             NewBornMonitorAppBar(
                 modifier,
-                title= stringResource(SleepingScreenDestination.titleRes), navigateBack=navigateBack)
+                title= stringResource(SleepingScreenOptions.appBarTitle), navigateBack=navigateBack)
         },
         floatingActionButton = {
             FloatingActionButton(
