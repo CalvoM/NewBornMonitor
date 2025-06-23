@@ -13,6 +13,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NewbornMonitor"
         tools:targetApi="31">
+        <service
+            android:name=".CameraService"
+            android:enabled="true"
+            android:exported="false"></service>
+        <service
+            android:name=".StopWatchService"
+            android:description="@string/app_name"
+            android:enabled="true"
+            android:exported="false"
+            android:icon="@mipmap/ic_launcher" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
