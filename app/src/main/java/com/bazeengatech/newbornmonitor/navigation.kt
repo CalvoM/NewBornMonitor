@@ -1,5 +1,6 @@
 package com.bazeengatech.newbornmonitor
 
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.compose.ui.Modifier
@@ -8,6 +9,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 
 @Composable
@@ -41,20 +43,22 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
         composable<FeedingScreenRoute>{
            FeedingScreen(modifier, navigateBack = {navHostController.popBackStack()})
         }
-        composable<SleepingScreenRoute>{
+        composable<SleepingScreenRoute>{backStackEntry ->
+            val route = backStackEntry.toRoute<SleepingScreenRoute>()
             SleepingScreen(
                 modifier,
                 navigateBack = {navHostController.popBackStack()},
                 onStartSleep = {
-                    navHostController.navigate(SleepingRecordScreenRoute(0))
+                    navHostController.navigate(SleepingRecordScreenRoute(route.babyID))
                 }
             )
         }
         composable<CaptureMilestoneScreenRoute>{
             CaptureMilestoneScreen(modifier,navigateBack = {navHostController.popBackStack()})
         }
-        composable<SleepingRecordScreenRoute>() {
-            SleepRecordingScreen(navigateBack = {navHostController.popBackStack()})
+        composable<SleepingRecordScreenRoute>() {backStackEntry ->
+            val route = backStackEntry.toRoute<SleepingScreenRoute>()
+            SleepRecordingScreen(babyID = route.babyID, navigateBack = {navHostController.popBackStack()})
         }
     }
 }

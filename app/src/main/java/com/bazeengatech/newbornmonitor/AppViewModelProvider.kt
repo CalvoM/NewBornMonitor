@@ -20,6 +20,9 @@ object AppViewModelProvider {
         initializer {
             TimerViewModel()
         }
+        initializer {
+            SleepRecordingScreenViewModel(this.createSavedStateHandle(),NewBornMonitorApplication().container.sleepingRecordRepository)
+        }
     }
 }
 fun CreationExtras.NewBornMonitorApplication(): NewBornMonitorApplication =

@@ -1,5 +1,6 @@
 package com.bazeengatech.newbornmonitor
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
+import java.time.LocalDateTime
 
 @Serializable
 data class SleepingRecordScreenRoute(val babyID: Int)
@@ -37,11 +39,14 @@ object SleepRecordingScreenOptions: ScreenOptions{
 @Composable
 fun SleepRecordingScreen(
     modifier: Modifier = Modifier,
+    babyID: Int,
     navigateBack: ()->Unit = {},
     timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory),
+    sleepingScreenViewModel: SleepRecordingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ){
     val timerValue by timerViewModel.timer.collectAsState()
     val timerIsPaused by timerViewModel.isPaused.collectAsState()
+    val sleepingRecords by sleepingScreenViewModel.sleepingRecords.collectAsState()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -55,8 +60,17 @@ fun SleepRecordingScreen(
                 modifier = Modifier.padding(innerPadding),
                 timerValue = timerValue,
                 isTimerPaused = timerIsPaused,
-                onStart = {timerViewModel.startTimer()},
-                onStopAndSave = { timerViewModel.pauseTimer() },
+                onStart = {
+                    val record = SleepingRecord(babyId=babyID, startTime = LocalDateTime.now(), stopTime = LocalDateTime.now())
+                    sleepingScreenViewModel.addRecord(record)
+                    timerViewModel.startTimer()
+                          },
+                onStopAndSave = {
+                    var record = sleepingRecords!!.first<SleepingRecord>()
+                    record.stopTime = LocalDateTime.now()
+                    sleepingScreenViewModel.updateRecord(record)
+                    timerViewModel.pauseTimer()
+                                },
                 onReset = {timerViewModel.stopTimer()}
             )
         }
@@ -66,7 +80,6 @@ fun SleepRecordingScreen(
 @Composable
 fun SleepRecordingScreenComponents(
     modifier: Modifier = Modifier,
-    sleepingScreenViewModel: SleepingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory),
     timerValue: Long = 0L,
     isTimerPaused: Boolean = true,
     onStart: () -> Unit = {},
@@ -85,7 +98,9 @@ fun SleepRecordingScreenComponents(
         )
         Text(
             text = timerValue.formatTime(),
-            modifier = Modifier.align(Alignment.Center).padding(top = 112.dp),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(top = 112.dp),
             style = MaterialTheme.typography.titleLargeEmphasized,
             color = Color.Black,
             fontSize = 52.sp
@@ -93,7 +108,11 @@ fun SleepRecordingScreenComponents(
         Button(
             onClick = {onStart()},
             enabled = isTimerPaused,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom=108.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 40.dp)
+                .padding(bottom = 108.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
@@ -106,7 +125,11 @@ fun SleepRecordingScreenComponents(
         Button(
             onClick = {onStopAndSave()},
             enabled = timerValue > 0,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom = 56.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 40.dp)
+                .padding(bottom = 56.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
@@ -119,7 +142,11 @@ fun SleepRecordingScreenComponents(
         Button(
             onClick = {onReset()},
             enabled = timerValue > 0,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 40.dp).padding(bottom = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 40.dp)
+                .padding(bottom = 4.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         ) {

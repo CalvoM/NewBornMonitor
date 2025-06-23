@@ -21,7 +21,7 @@ data class SleepingRecord(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val babyId: Int,
     @ColumnInfo(name="startTime") val startTime: LocalDateTime,
-    @ColumnInfo(name="stopTime") val stopTime: LocalDateTime
+    @ColumnInfo(name="stopTime") var stopTime: LocalDateTime
 )
 
 data class BabyWithSleepingRecord(
@@ -35,7 +35,7 @@ data class BabyWithSleepingRecord(
 
 @Dao
 interface SleepingRecordDao{
-    @Query("select * from newborn_sleeping_records where babyId =:babyId")
+    @Query("select * from newborn_sleeping_records where babyId =:babyId order by startTime desc")
     fun getByBabyID(babyId: Int): Flow<List<SleepingRecord>>
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(record: SleepingRecord)
