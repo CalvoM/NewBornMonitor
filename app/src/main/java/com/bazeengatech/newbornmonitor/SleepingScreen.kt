@@ -121,15 +121,17 @@ fun SleepingScreenComponents(
         )
         }
     } else {
-        LazyColumn {
+        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             records.forEach { (date, records) ->
+                val totalMillis = records.sumOf{Duration.between(it.startTime, it.stopTime).toMillis()}
                 item {
                     Text(
-                        text = "$date",
+                        text = "$date (Total: ${totalMillis.formatDuration()})",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLargeEmphasized,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(2.dp).fillMaxWidth()
+                        textAlign = TextAlign.Left,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.tertiary
                     )
                 }
                 items(records) { record ->
@@ -142,18 +144,29 @@ fun SleepingScreenComponents(
 @SuppressLint("DefaultLocale")
 @Composable
 fun SleepRecordCard(record: SleepingRecord) {
+    var timeText: String = ""
     val duration = Duration.between(record.startTime, record.stopTime)
     val hours = duration.toHours()
     val minutes = duration.toMinutes() % 60
     val seconds = duration.seconds % 60
 
+    if(hours > 0){
+       timeText+="${hours}h "
+    }
+    if(minutes > 0){
+        timeText+="${minutes}m "
+    }
+    if(seconds > 0){
+        timeText+="${seconds}s"
+    }
+
     Card(
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.tertiary
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp)
     ) {
         Row(
             modifier = Modifier
@@ -168,7 +181,7 @@ fun SleepRecordCard(record: SleepingRecord) {
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = String.format("%02dh %02dm %02ds", hours, minutes, seconds),
+                    text = timeText,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold
                 )
