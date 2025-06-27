@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
 import java.time.Duration
 
@@ -91,9 +92,8 @@ fun SleepingScreenComponents(
     modifier: Modifier = Modifier,
     viewModel: SleepingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ){
-//    val records by viewModel.sleepingRecords.collectAsState()
     val records by viewModel.groupedRecords.collectAsState()
-    if (records?.isEmpty() == true){
+    if (records.isEmpty() == true){
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -101,27 +101,29 @@ fun SleepingScreenComponents(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
         horizontalAlignment = Alignment.CenterHorizontally
     ){
-            Image(
-                modifier = Modifier
-                    .size(200.dp)
-                ,
-                painter= painterResource(R.drawable.baby_sleeping_icon),
-                contentDescription = null,
-            )
+        Image(
+            modifier = Modifier
+                .size(300.dp),
+            painter= painterResource(R.drawable.baby_sleeping_icon),
+            contentDescription = null,
+        )
         Text(
             text = "No sleep records yet!",
             style = MaterialTheme.typography.titleLarge,
-//            modifier = Modifier.padding(top = 16.dp)
+            fontSize = 36.sp
         )
         Text(
             text = "Tap the + button to record your baby's sleep time.",
             style = MaterialTheme.typography.bodyLargeEmphasized,
-//            modifier = Modifier.padding(top = 8.dp),
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            fontSize = 24.sp
         )
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
             records.forEach { (date, records) ->
                 val totalMillis = records.sumOf{Duration.between(it.startTime, it.stopTime).toMillis()}
                 item {

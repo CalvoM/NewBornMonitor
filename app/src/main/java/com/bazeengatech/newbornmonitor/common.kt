@@ -1,7 +1,13 @@
 package com.bazeengatech.newbornmonitor
 
 import android.annotation.SuppressLint
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -32,4 +38,34 @@ fun Long.formatDuration(): String{
     val minutes = (totalSeconds%3600)/60
     val seconds = totalSeconds%60
     return String.format("%02dh %02dm %02ds",hours, minutes, seconds)
+}
+@Database(entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class], version=1)
+@TypeConverters(Converters::class)
+abstract class NewBornDatabase : RoomDatabase() {
+    abstract fun babyDao(): BabyDao
+    abstract fun sleepingRecordDao(): SleepingRecordDao
+    abstract fun breastFeedingRecordDao(): BreastFeedingRecordDao
+    companion object{
+        @Volatile
+        private var Instance: NewBornDatabase? = null
+        fun getDB(context: Context): NewBornDatabase{
+            return Instance?:synchronized(this){
+                Room.databaseBuilder(
+                    context.applicationContext,
+                    NewBornDatabase::class.java, "newborn_database"
+                ).fallbackToDestructiveMigration(true)
+                    .build()
+                    .also{Instance = it}
+            }
+        }
+    }
+}
+
+fun formatDateTime(d: LocalDateTime, pattern: String = "hh:mma"): String{
+    val formatter = DateTimeFormatter.ofPattern(pattern)
+    return d.format(formatter)
+}
+fun formatDate(d: LocalDate, pattern: String = "HH:mma"): String{
+    val formatter = DateTimeFormatter.ofPattern(pattern)
+    return d.format(formatter)
 }

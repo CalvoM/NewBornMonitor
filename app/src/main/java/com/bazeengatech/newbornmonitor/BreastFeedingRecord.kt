@@ -1,0 +1,39 @@
+package com.bazeengatech.newbornmonitor
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDateTime
+
+enum class BreastSide{
+    LEFT,
+    RIGHT
+}
+
+@Entity(tableName = "newborn_breastfeeding_records")
+data class BreastFeedingRecord(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val babyId: Int,
+    @ColumnInfo(name="startTime") val startTime: LocalDateTime,
+    @ColumnInfo(name="stopTime") var stopTime: LocalDateTime,
+    @ColumnInfo(name="side") val side: BreastSide
+)
+
+@Dao
+interface BreastFeedingRecordDao{
+    @Query("select * from newborn_breastfeeding_records where babyId=:babyId order by startTime desc")
+    fun getByBabyID(babyId: Int): Flow<List<BreastFeedingRecord>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun add(record: BreastFeedingRecord)
+    @Update
+    suspend fun update(record: BreastFeedingRecord)
+    @Delete
+    suspend fun delete(record: BreastFeedingRecord)
+}

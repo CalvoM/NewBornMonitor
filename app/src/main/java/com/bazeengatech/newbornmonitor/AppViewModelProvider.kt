@@ -18,10 +18,16 @@ object AppViewModelProvider {
             SleepingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.sleepingRecordRepository)
         }
         initializer {
+            SleepRecordingScreenViewModel(this.createSavedStateHandle(),NewBornMonitorApplication().container.sleepingRecordRepository)
+        }
+        initializer {
             TimerViewModel()
         }
         initializer {
-            SleepRecordingScreenViewModel(this.createSavedStateHandle(),NewBornMonitorApplication().container.sleepingRecordRepository)
+            FeedingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
+        }
+        initializer {
+            FeedRecordingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
         }
     }
 }

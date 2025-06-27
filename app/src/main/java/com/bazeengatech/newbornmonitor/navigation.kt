@@ -40,8 +40,14 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
                 )
             }
         }
-        composable<FeedingScreenRoute>{
-           FeedingScreen(modifier, navigateBack = {navHostController.popBackStack()})
+        composable<FeedingScreenRoute>{backStackEntry ->
+            val route = backStackEntry.toRoute<FeedingScreenRoute>()
+           FeedingScreen(
+               modifier, navigateBack = {navHostController.popBackStack()},
+               onStartFeeding = {
+                   navHostController.navigate(FeedRecordingScreenRoute(route.babyID))
+               }
+           )
         }
         composable<SleepingScreenRoute>{backStackEntry ->
             val route = backStackEntry.toRoute<SleepingScreenRoute>()
@@ -59,6 +65,10 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
         composable<SleepingRecordScreenRoute>() {backStackEntry ->
             val route = backStackEntry.toRoute<SleepingScreenRoute>()
             SleepRecordingScreen(babyID = route.babyID, navigateBack = {navHostController.popBackStack()})
+        }
+        composable<FeedRecordingScreenRoute>{backStackEntry->
+            val route = backStackEntry.toRoute<FeedingScreenRoute>()
+            FeedRecordingScreen(babyID=route.babyID, navigateBack = {navHostController.popBackStack()})
         }
     }
 }
