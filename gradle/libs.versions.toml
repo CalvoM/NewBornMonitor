@@ -15,6 +15,7 @@ lifecycleComposeArch = "2.2.0"
 nav = "2.9.0"
 composeGoogle = "1.8.3"
 ktSerializationJson = "1.8.1"
+lottie = "6.4.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -40,6 +41,7 @@ androidx-lifecycle-viewmodel-compose = {group = "androidx.lifecycle", name="life
 androidx-navigation-compose = {group="androidx.navigation", name="navigation-compose", version.ref="nav"}
 androidx-compose-google-fonts = {group="androidx.compose.ui", name="ui-text-google-fonts", version.ref="composeGoogle"}
 org-jetbrains-kotlinx-serialization-json = {group="org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref="ktSerializationJson"}
+lottie-compose = {group="com.airbnb.android", name="lottie-compose", version.ref="lottie"}
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

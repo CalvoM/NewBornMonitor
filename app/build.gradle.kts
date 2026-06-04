@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "com.bazeengatech.newbornmonitor"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
@@ -67,4 +67,5 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.google.fonts)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
+    implementation(libs.lottie.compose)
 }
