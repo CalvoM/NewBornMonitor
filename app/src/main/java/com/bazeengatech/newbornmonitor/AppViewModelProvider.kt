@@ -12,27 +12,44 @@ object AppViewModelProvider {
             WelcomeScreenViewModel(NewBornMonitorApplication().container.babyRepository)
         }
         initializer {
+            val container = NewBornMonitorApplication().container
             HomeScreenViewModel(
                 this.NewBornMonitorApplication(),
                 this.createSavedStateHandle(),
-                NewBornMonitorApplication().container.babyRepository
+                container.babyRepository,
+                container.breastFeedingRecordRepository,
+                container.sleepingRecordRepository
             )
         }
         initializer {
-            SleepingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.sleepingRecordRepository)
+            SleepingScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.sleepingRecordRepository
+            )
         }
         initializer {
-            SleepRecordingScreenViewModel(this.createSavedStateHandle(),NewBornMonitorApplication().container.sleepingRecordRepository)
-        }
-
-        initializer {
-            FeedingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
-        }
-        initializer {
-            FeedRecordingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
+            SleepRecordingScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.sleepingRecordRepository
+            )
         }
         initializer {
-            CaptureMilestoneScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.milestoneRecordRepository)
+            FeedingScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.breastFeedingRecordRepository
+            )
+        }
+        initializer {
+            FeedRecordingScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.breastFeedingRecordRepository
+            )
+        }
+        initializer {
+            CaptureMilestoneScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.milestoneRecordRepository
+            )
         }
         initializer {
             TimelineScreenViewModel(
@@ -44,5 +61,6 @@ object AppViewModelProvider {
         }
     }
 }
+
 fun CreationExtras.NewBornMonitorApplication(): NewBornMonitorApplication =
     (this[AndroidViewModelFactory.APPLICATION_KEY] as NewBornMonitorApplication)

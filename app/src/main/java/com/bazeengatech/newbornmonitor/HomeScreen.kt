@@ -2,29 +2,32 @@ package com.bazeengatech.newbornmonitor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,9 +35,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,13 +45,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
+import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
+import com.bazeengatech.newbornmonitor.ui.components.SideBadge
+import com.bazeengatech.newbornmonitor.ui.theme.LocalNurseryColors
+import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
 import kotlinx.serialization.Serializable
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Serializable
 data class HomeScreenRoute(val babyID: Int = 0)
@@ -58,32 +71,12 @@ object HomeScreenOptions : ScreenOptions {
         get() = R.string.home_title
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HomeAppBar(
-    modifier: Modifier = Modifier,
-    title: String = "",
-) {
-    TopAppBar(
-        title = { Text(title) },
-        modifier = modifier,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        navigationIcon = {
-            IconButton(onClick = {}) {
-                Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
-            }
-        }
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     baby: Baby,
+    isDarkTheme: Boolean = false,
+    onToggleNightMode: () -> Unit = {},
     onRecordFeeding: () -> Unit,
     onRecordSleeping: () -> Unit,
     onCaptureMilestone: () -> Unit,
@@ -92,6 +85,7 @@ fun HomeScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val backupState by viewModel.backupState.collectAsState()
+    val summary by viewModel.summary.collectAsState()
 
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -129,12 +123,32 @@ fun HomeScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = { HomeAppBar(title = "Nursery: ${baby.name}") },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            NurseryTopAppBar(
+                title = stringResource(R.string.home_nursery_title, baby.name),
+                actions = {
+                    IconButton(onClick = onToggleNightMode) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = stringResource(
+                                if (isDarkTheme) R.string.switch_to_day_mode else R.string.switch_to_night_mode
+                            ),
+                            tint = if (isDarkTheme) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            }
+                        )
+                    }
+                }
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        HomeScreenComponents(
+        HomeScreenContent(
             modifier = modifier.padding(innerPadding),
-            baby = baby,
+            summary = summary,
             onRecordFeeding = onRecordFeeding,
             onRecordSleeping = onRecordSleeping,
             onCaptureMilestone = onCaptureMilestone,
@@ -150,152 +164,479 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HomeScreenComponents(
+fun HomeScreenContent(
     modifier: Modifier = Modifier,
-    baby: Baby,
+    summary: HomeSummary,
     onRecordFeeding: () -> Unit,
     onRecordSleeping: () -> Unit,
     onCaptureMilestone: () -> Unit,
     onViewTimeline: () -> Unit = {},
     onBackup: () -> Unit = {},
-    onRestore: () -> Unit = {},
+    onRestore: () -> Unit = {}
 ) {
+    val nurseryColors = LocalNurseryColors.current
+    val greeting = remember { greetingForHour(LocalDateTime.now().hour) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Caregiver Hand-Off & Empathetic Summary Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = RoundedCornerShape(16.dp)
+        // Warm Greeting Header
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.home_encouragement),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Nursing & Daily Snapshot Card
+        DailySnapshotCard(summary = summary)
+
+        // Featured One-Handed Nursing Action
+        FeaturedActionCard(
+            title = stringResource(R.string.home_action_feed),
+            subtitle = stringResource(R.string.home_action_feed_sub),
+            icon = Icons.Default.ChildCare,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            iconBackgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            onClick = onRecordFeeding
+        )
+
+        // Secondary 2-Column Soft Action Tiles
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SquareActionCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_action_sleep),
+                subtitle = stringResource(R.string.home_action_sleep_sub),
+                icon = Icons.Default.Bedtime,
+                containerColor = nurseryColors.sleepContainer,
+                contentColor = nurseryColors.onSleepContainer,
+                iconBackgroundColor = nurseryColors.sleepAccent.copy(alpha = 0.16f),
+                onClick = onRecordSleeping
+            )
+            SquareActionCard(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.home_action_milestones),
+                subtitle = stringResource(R.string.home_action_milestones_sub),
+                icon = Icons.Default.AutoAwesome,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                iconBackgroundColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
+                onClick = onCaptureMilestone
+            )
+        }
+
+        // Timeline Review Card
+        Surface(
+            onClick = onViewTimeline,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Favorite,
+                        imageVector = Icons.Default.Timeline,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "You're doing an incredible job! 💕",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Tap any activity below to log feeds, sleep, or milestones with one hand. Shift updates sync seamlessly for all caregivers.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.home_action_timeline),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.home_action_timeline_sub),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Ergonomic Thumb Zone Action Buttons
-        Column(
+        // Separated Data & Backup Section (avoids accidental taps while holding baby)
+        NurseryCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.home_data_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.home_data_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onBackup,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Save,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.backup_database))
+                    }
+
+                    OutlinedButton(
+                        onClick = onRestore,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.restore_database))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun DailySnapshotCard(summary: HomeSummary) {
+    val nurseryColors = LocalNurseryColors.current
+
+    NurseryCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(
-                onClick = onRecordFeeding,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(imageVector = Icons.Default.Schedule, contentDescription = null)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    "Record Breastfeeding Time 🍼",
-                    style = MaterialTheme.typography.bodyLargeEmphasized,
-                )
-            }
-
-            Button(
-                onClick = onRecordSleeping,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+            Column(
+                modifier = Modifier.weight(1.15f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    "Record Sleeping Time 😴",
-                    style = MaterialTheme.typography.bodyLargeEmphasized,
+                    text = stringResource(R.string.home_last_feed),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            Button(
-                onClick = onCaptureMilestone,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-            ) {
-                Text(
-                    "Capture Milestone 📸",
-                    style = MaterialTheme.typography.bodyLargeEmphasized,
-                )
-            }
-
-            Button(
-                onClick = onViewTimeline,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-            ) {
-                Text(
-                    "View Activity Timeline 📅",
-                    style = MaterialTheme.typography.bodyLargeEmphasized,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onBackup,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(stringResource(R.string.backup_database))
-                }
-
-                OutlinedButton(
-                    onClick = onRestore,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(stringResource(R.string.restore_database))
+                if (summary.lastFeedTime != null && summary.lastFeedSide != null) {
+                    Text(
+                        text = formatTimeAgo(summary.lastFeedTime),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SideBadge(side = summary.lastFeedSide)
+                    }
+                    summary.suggestedNextSide?.let { nextSide ->
+                        val nextLabel = if (nextSide == BreastSide.LEFT) {
+                            stringResource(R.string.side_left_short)
+                        } else {
+                            stringResource(R.string.side_right_short)
+                        }
+                        Text(
+                            text = stringResource(R.string.home_try_next, nextLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.home_no_feeds_yet),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
+
+            VerticalDivider(
+                modifier = Modifier
+                    .height(68.dp)
+                    .padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Column(
+                modifier = Modifier.weight(0.85f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_today_sleep),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = formatCompactDuration(summary.sleepTodayDuration),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = nurseryColors.sleepAccent
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.home_feeds_count_today, summary.feedsToday),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    iconBackgroundColor: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = containerColor
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(iconBackgroundColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = contentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun SquareActionCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    iconBackgroundColor: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(132.dp),
+        shape = MaterialTheme.shapes.large,
+        color = containerColor
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(iconBackgroundColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Home (Day Nursery)", showSystemUi = true)
+@Composable
+private fun HomeScreenLightPreview() {
+    val sampleSummary = HomeSummary(
+        lastFeedTime = LocalDateTime.now().minusMinutes(95),
+        lastFeedSide = BreastSide.LEFT,
+        feedsToday = 4,
+        sleepTodayDuration = Duration.ofMinutes(225)
+    )
+    NewbornMonitorTheme(darkTheme = false) {
+        Scaffold(
+            topBar = {
+                NurseryTopAppBar(
+                    title = "Maya's Nursery",
+                    actions = {
+                        IconButton(onClick = {}) {
+                            Icon(Icons.Default.DarkMode, contentDescription = "Switch to 3 AM night mode")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            HomeScreenContent(
+                modifier = Modifier.padding(padding),
+                summary = sampleSummary,
+                onRecordFeeding = {},
+                onRecordSleeping = {},
+                onCaptureMilestone = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Home (3 AM Night)", showSystemUi = true)
+@Composable
+private fun HomeScreenDarkPreview() {
+    val sampleSummary = HomeSummary(
+        lastFeedTime = LocalDateTime.now().minusMinutes(95),
+        lastFeedSide = BreastSide.RIGHT,
+        feedsToday = 5,
+        sleepTodayDuration = Duration.ofMinutes(310)
+    )
+    NewbornMonitorTheme(darkTheme = true) {
+        Scaffold(
+            topBar = {
+                NurseryTopAppBar(
+                    title = "Maya's Nursery",
+                    actions = {
+                        IconButton(onClick = {}) {
+                            Icon(
+                                Icons.Default.LightMode,
+                                contentDescription = "Switch to day mode",
+                                tint = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            HomeScreenContent(
+                modifier = Modifier.padding(padding),
+                summary = sampleSummary,
+                onRecordFeeding = {},
+                onRecordSleeping = {},
+                onCaptureMilestone = {}
+            )
         }
     }
 }

@@ -9,9 +9,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 sealed interface BackupState {
     object Idle : BackupState
@@ -20,10 +26,22 @@ sealed interface BackupState {
     data class Error(val message: String) : BackupState
 }
 
+data class HomeSummary(
+    val lastFeedTime: LocalDateTime? = null,
+    val lastFeedSide: BreastSide? = null,
+    val feedsToday: Int = 0,
+    val sleepTodayDuration: Duration = Duration.ZERO
+) {
+    val suggestedNextSide: BreastSide?
+        get() = lastFeedSide?.let { if (it == BreastSide.LEFT) BreastSide.RIGHT else BreastSide.LEFT }
+}
+
 class HomeScreenViewModel(
     application: Application,
     savedStateHandle: SavedStateHandle,
-    private val babyRepository: BabyRepository
+    private val babyRepository: BabyRepository,
+    breastFeedingRecordRepository: BreastFeedingRecordRepository,
+    sleepingRecordRepository: SleepingRecordRepository
 ) : AndroidViewModel(application) {
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
     var baby by mutableStateOf<Baby?>(null)
@@ -31,6 +49,28 @@ class HomeScreenViewModel(
     private val backupManager = DatabaseBackupManager(application)
     private val _backupState = MutableStateFlow<BackupState>(BackupState.Idle)
     val backupState: StateFlow<BackupState> = _backupState.asStateFlow()
+
+    val summary: StateFlow<HomeSummary> = combine(
+        breastFeedingRecordRepository.getBreastFeedingRecordsByBabyIdStream(babyId),
+        sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId)
+    ) { feeds, sleeps ->
+        val today = LocalDate.now()
+        val latestFeed = feeds.maxByOrNull { it.startTime }
+        val feedsToday = feeds.count { it.startTime.toLocalDate() == today }
+        val totalSleepTodayMillis = sleeps
+            .filter { it.startTime.toLocalDate() == today }
+            .sumOf { Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L) }
+        HomeSummary(
+            lastFeedTime = latestFeed?.startTime,
+            lastFeedSide = latestFeed?.side,
+            feedsToday = feedsToday,
+            sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis)
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = HomeSummary()
+    )
 
     init {
         viewModelScope.launch {
