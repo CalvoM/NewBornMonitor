@@ -3,22 +3,102 @@
     <string name="home_title">Home</string>
     <string name="welcome_title">Welcome</string>
     <string name="feeding_screen_title">Feeding</string>
-    <string name="sleeping_screen_title">Sleeping</string>
+    <string name="sleeping_screen_title">Sleep</string>
     <string name="capture_milestone_title">Milestones</string>
     <string name="timeline_screen_title">Timeline</string>
-    <string name="sleep_recording_title">Sleeping</string>
-    <string name="feed_recording_title">Feeding</string>
-    <string name="milestone_title_label">Milestone Title</string>
-    <string name="milestone_desc_label">Description (optional)</string>
-    <string name="take_photo_button">Take Photo</string>
-    <string name="save_milestone_button">Save Milestone</string>
-    <string name="add_milestone_fab">Add Milestone</string>
-    <string name="no_milestones_text">No milestones captured yet</string>
-    <string name="timer_notification_title">Newborn Monitor Timer</string>
-    <string name="timer_notification_text">Timer active</string>
-    <string name="backup_database">Backup Database</string>
-    <string name="restore_database">Restore from Backup</string>
+    <string name="sleep_recording_title">Sleep Timer</string>
+    <string name="feed_recording_title">Nursing Timer</string>
+
+    <!-- Accessibility & Navigation -->
+    <string name="navigate_back">Navigate back</string>
+    <string name="switch_to_day_mode">Switch to day mode</string>
+    <string name="switch_to_night_mode">Switch to 3 AM night mode</string>
+
+    <!-- Welcome -->
+    <string name="welcome_headline">Welcome to your calm nursery</string>
+    <string name="welcome_subtitle">Track nursing sessions, naps, and precious firsts — designed for gentle one-handed use, day or 3 AM.</string>
+    <string name="baby_name_label">Baby\'s name</string>
+    <string name="baby_name_placeholder">e.g., Maya or Noah</string>
+    <string name="welcome_continue">Get Started</string>
+
+    <!-- Home -->
+    <string name="home_nursery_title">%s\'s Nursery</string>
+    <string name="home_encouragement">One-handed, calm, and ready whenever baby wakes.</string>
+    <string name="home_last_feed">Last Feed</string>
+    <string name="home_no_feeds_yet">No feeds yet</string>
+    <string name="home_try_next">Try %s next</string>
+    <string name="home_today_sleep">Sleep Today</string>
+    <string name="home_feeds_count_today">%1$d feed(s) today</string>
+    <string name="home_action_feed">Breastfeed</string>
+    <string name="home_action_feed_sub">Track side &amp; duration</string>
+    <string name="home_action_sleep">Sleep</string>
+    <string name="home_action_sleep_sub">Log naps &amp; night rest</string>
+    <string name="home_action_milestones">Milestones</string>
+    <string name="home_action_milestones_sub">Save photos &amp; notes</string>
+    <string name="home_action_timeline">Timeline</string>
+    <string name="home_action_timeline_sub">Review baby\'s day</string>
+    <string name="home_data_section">Data &amp; Backup</string>
+    <string name="home_data_subtitle">Keep a safe local copy of your baby\'s logs.</string>
+    <string name="backup_database">Backup</string>
+    <string name="restore_database">Restore</string>
     <string name="backup_success">Database backed up successfully</string>
     <string name="restore_success">Database restored successfully</string>
     <string name="backup_error">Database operation failed: %s</string>
+
+    <!-- Feeding -->
+    <string name="side_left">Left Breast</string>
+    <string name="side_right">Right Breast</string>
+    <string name="side_left_short">Left</string>
+    <string name="side_right_short">Right</string>
+    <string name="last_time_badge">Last time</string>
+    <string name="start_feed_fab">Start Feed</string>
+    <string name="no_feeds_title">No nursing sessions yet</string>
+    <string name="no_feeds_subtitle">Whenever baby is ready, tap below to start a calm feed timer and track which side comes next.</string>
+    <string name="log_first_feed">Log First Feed</string>
+    <string name="next_side_banner">Last feed %1$s on %2$s • Suggested next: %3$s</string>
+    <string name="nursing_ready">Ready when you are</string>
+    <string name="nursing_active">Nursing • %s</string>
+    <string name="choose_nursing_side">Which side are you starting on?</string>
+    <string name="start_nursing">Start Nursing</string>
+    <string name="stop_and_save">Stop &amp; Save</string>
+    <string name="discard_timer">Reset</string>
+    <string name="timer_running_hint">Timer keeps running in the notification shade if you lock your phone.</string>
+
+    <!-- Sleep -->
+    <string name="start_sleep_fab">Start Sleep</string>
+    <string name="no_sleep_title">Sweet dreams ahead</string>
+    <string name="no_sleep_subtitle">Start the gentle sleep timer whenever baby drifts off to see daily rest totals at a glance.</string>
+    <string name="log_first_sleep">Log First Sleep</string>
+    <string name="sleep_session_title">Sleep Session</string>
+    <string name="sleep_timer_ready">Tap Start when baby settles</string>
+    <string name="sleep_timer_active">Baby is sleeping</string>
+    <string name="start_sleep">Start Sleep</string>
+    <string name="reset_timer">Reset</string>
+
+    <!-- Milestones -->
+    <string name="capture_new_milestone">New Milestone</string>
+    <string name="milestone_title_label">Milestone Title</string>
+    <string name="milestone_desc_label">Notes or memory (optional)</string>
+    <string name="take_photo_button">Take Photo</string>
+    <string name="retake_photo_button">Retake Photo</string>
+    <string name="remove_photo_cd">Remove photo</string>
+    <string name="photo_preview_cd">Milestone photo preview</string>
+    <string name="save_milestone_button">Save Milestone</string>
+    <string name="add_milestone_fab">Add Milestone</string>
+    <string name="no_milestones_text">Capture baby\'s firsts</string>
+    <string name="no_milestones_subtitle">Save first smiles, rolls, giggles, and photos to look back on whenever you need a smile.</string>
+    <string name="capture_first_milestone">Add First Milestone</string>
+    <string name="close_photo_preview">Close</string>
+
+    <!-- Timeline -->
+    <string name="timeline_empty_title">A quiet day so far</string>
+    <string name="timeline_empty_subtitle">Feeds, naps, and milestones will appear together here as you log them.</string>
+    <string name="timeline_filter_all">All</string>
+    <string name="timeline_filter_feeds">Feeds</string>
+    <string name="timeline_filter_sleep">Sleep</string>
+    <string name="timeline_filter_milestones">Milestones</string>
+
+    <!-- Service Notifications -->
+    <string name="timer_notification_title">Newborn Monitor Timer</string>
+    <string name="timer_notification_text">Timer active</string>
 </resources>

@@ -9,9 +9,11 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class Converters {
     private val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
@@ -26,6 +28,7 @@ class Converters {
         return date?.format(formatter)
     }
 }
+
 @SuppressLint("DefaultLocale")
 fun Long.formatTime(): String {
     val hours = this / 3600
@@ -33,17 +36,88 @@ fun Long.formatTime(): String {
     val remainingSeconds = this % 60
     return String.format("%02d:%02d:%02d", hours, minutes, remainingSeconds)
 }
+
 @SuppressLint("DefaultLocale")
-fun Long.formatDuration(): String{
-    val totalSeconds = this/1000
-    val hours = totalSeconds/3600
-    val minutes = (totalSeconds%3600)/60
-    val seconds = totalSeconds%60
-    return String.format("%02dh %02dm %02ds",hours, minutes, seconds)
+fun Long.formatDuration(): String {
+    val totalSeconds = this / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return String.format("%02dh %02dm %02ds", hours, minutes, seconds)
 }
 
+fun formatCompactDuration(duration: Duration): String {
+    val totalSeconds = duration.seconds.coerceAtLeast(0L)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return when {
+        hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
+        hours > 0 -> "${hours}h"
+        minutes > 0 && seconds > 0 -> "${minutes}m ${seconds}s"
+        minutes > 0 -> "${minutes}m"
+        else -> "${seconds}s"
+    }
+}
 
-@Database(entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class, MilestoneRecord::class], version = 2)
+fun formatDateTime(d: LocalDateTime, pattern: String = "d MMM uuuu, h:mm a"): String {
+    val formatter = DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+    return d.format(formatter)
+}
+
+fun formatDate(d: LocalDate, pattern: String = "d MMM uuuu"): String {
+    val formatter = DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+    return d.format(formatter)
+}
+
+fun formatRelativeDate(date: LocalDate, today: LocalDate = LocalDate.now()): String {
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> formatDate(date)
+    }
+}
+
+fun formatClockTime(d: LocalDateTime): String {
+    val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    return d.format(formatter)
+}
+
+fun formatTimeRange(start: LocalDateTime, stop: LocalDateTime): String {
+    return if (start.toLocalDate() == stop.toLocalDate()) {
+        "${formatClockTime(start)} – ${formatClockTime(stop)}"
+    } else {
+        "${formatDateTime(start, "d MMM, h:mm a")} – ${formatDateTime(stop, "d MMM, h:mm a")}"
+    }
+}
+
+fun formatTimeAgo(dateTime: LocalDateTime, now: LocalDateTime = LocalDateTime.now()): String {
+    val minutes = Duration.between(dateTime, now).toMinutes().coerceAtLeast(0L)
+    val hours = minutes / 60
+    val remainingMinutes = minutes % 60
+    val days = hours / 24
+    return when {
+        minutes < 1 -> "Just now"
+        minutes < 60 -> "${minutes}m ago"
+        hours < 24 && remainingMinutes == 0L -> "${hours}h ago"
+        hours < 24 -> "${hours}h ${remainingMinutes}m ago"
+        days == 1L -> "Yesterday"
+        else -> "${days}d ago"
+    }
+}
+
+fun greetingForHour(hour: Int): String = when (hour) {
+    in 0..4 -> "Quiet night feed? You've got this."
+    in 5..11 -> "Good morning, Mama."
+    in 12..16 -> "Good afternoon, Mama."
+    in 17..20 -> "Good evening, Mama."
+    else -> "Winding down for the night."
+}
+
+@Database(
+    entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class, MilestoneRecord::class],
+    version = 2
+)
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
     abstract fun babyDao(): BabyDao
@@ -92,13 +166,4 @@ abstract class NewBornDatabase : RoomDatabase() {
             }
         }
     }
-}
-
-fun formatDateTime(d: LocalDateTime, pattern: String = "d MMM uuuu, hh:mma"): String{
-    val formatter = DateTimeFormatter.ofPattern(pattern)
-    return d.format(formatter)
-}
-fun formatDate(d: LocalDate, pattern: String = "d MMM uuuu"): String{
-    val formatter = DateTimeFormatter.ofPattern(pattern)
-    return d.format(formatter)
 }
