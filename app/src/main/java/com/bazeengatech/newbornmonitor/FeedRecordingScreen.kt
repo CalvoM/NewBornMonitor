@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -18,6 +19,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -36,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -131,108 +135,134 @@ fun FeedRecordingScreenComponents(
     val (selectedOption, onOptionSelected) = remember { mutableStateOf(breastSideOptions[0]) }
 
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 32.dp, vertical = 16.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(8.dp),
-                )
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
         ) {
-            Text(
-                text = timerValue.formatTime(),
-                style = MaterialTheme.typography.bodyLargeEmphasized,
-                fontSize = 52.sp,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Button(
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    onClick = {
-                        val now = LocalDateTime.now()
-                        val record = BreastFeedingRecord(
-                            babyId = babyID,
-                            startTime = now,
-                            stopTime = now,
-                            side = BreastSide.valueOf(selectedOption.uppercase())
-                        )
-                        feedingViewModel.addRecord(record)
-                        onStart()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                Text(
+                    text = "Select nursing side & tap Start",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = timerValue.formatTime(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 56.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Start",
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onSecondary,
-                    )
-                }
-                Button(
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    onClick = {
-                        val record = breastFeedingRecords?.firstOrNull() ?: return@Button
-                        record.stopTime = LocalDateTime.now()
-                        feedingViewModel.updateRecord(record)
-                        onStop()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(
-                        text = "Stop",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.titleLargeEmphasized
-                    )
-                }
-            }
-            Text(
-                text = "Which breast did you use?",
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            Row(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                breastSideOptions.forEach { text ->
-                    Row(
-                        Modifier
+                    Button(
+                        modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 48.dp)
-                            .padding(bottom = 16.dp)
-                            .selectable(
-                                selected = (text == selectedOption),
-                                onClick = { onOptionSelected(text) },
-                                role = Role.RadioButton
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(56.dp),
+                        onClick = {
+                            val now = LocalDateTime.now()
+                            val record = BreastFeedingRecord(
+                                babyId = babyID,
+                                startTime = now,
+                                stopTime = now,
+                                side = BreastSide.valueOf(selectedOption.uppercase())
+                            )
+                            feedingViewModel.addRecord(record)
+                            onStart()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        RadioButton(
-                            selected = (text == selectedOption),
-                            colors = RadioButtonColors(
-                                selectedColor = MaterialTheme.colorScheme.onPrimary,
-                                unselectedColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledSelectedColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledUnselectedColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            onClick = null
-                        )
                         Text(
-                            text = text,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            text = "Start",
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                         )
+                    }
+                    Button(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        onClick = {
+                            val record = breastFeedingRecords?.firstOrNull() ?: return@Button
+                            record.stopTime = LocalDateTime.now()
+                            feedingViewModel.updateRecord(record)
+                            onStop()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(
+                            text = "Stop & Save",
+                            style = MaterialTheme.typography.titleLargeEmphasized
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Which breast did you use?",
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.selectableGroup(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    breastSideOptions.forEach { text ->
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
+                                .selectable(
+                                    selected = (text == selectedOption),
+                                    onClick = { onOptionSelected(text) },
+                                    role = Role.RadioButton
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            RadioButton(
+                                selected = (text == selectedOption),
+                                colors = RadioButtonColors(
+                                    selectedColor = MaterialTheme.colorScheme.primary,
+                                    unselectedColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    disabledSelectedColor = MaterialTheme.colorScheme.primary,
+                                    disabledUnselectedColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                onClick = null
+                            )
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
                     }
                 }
             }
@@ -242,7 +272,7 @@ fun FeedRecordingScreenComponents(
         LottieAnimation(
             composition = composition,
             iterations = LottieConstants.IterateForever,
-            modifier = Modifier.size(350.dp),
+            modifier = Modifier.size(260.dp),
             isPlaying = isTimerRunning
         )
     }
