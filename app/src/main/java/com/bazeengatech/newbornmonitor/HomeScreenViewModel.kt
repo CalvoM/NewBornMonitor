@@ -1,15 +1,21 @@
 package com.bazeengatech.newbornmonitor
 
+import android.app.Activity
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -20,7 +26,17 @@ sealed interface BackupState {
     object Idle : BackupState
     object Success : BackupState
     object RestoreSuccess : BackupState
+    data class GoogleConnected(val email: String?) : BackupState
+    object GoogleBackupSuccess : BackupState
+    object GoogleRestoreSuccess : BackupState
+    data class GoogleError(val message: String) : BackupState
     data class Error(val message: String) : BackupState
+}
+
+enum class PendingDriveAction {
+    CONNECT,
+    BACKUP,
+    RESTORE
 }
 
 data class HomeSummary(
@@ -44,10 +60,21 @@ class HomeScreenViewModel(
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
     private val backupManager = DatabaseBackupManager(application)
+    private val googleAccountManager = GoogleAccountManager(application)
+    val googleDriveState: StateFlow<GoogleDriveAccountState> = googleAccountManager.accountState
+    private val _isCloudBusy = MutableStateFlow(false)
+    val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
+    private val _driveAuthRequest = MutableStateFlow<PendingIntent?>(null)
+    val driveAuthRequest: StateFlow<PendingIntent?> = _driveAuthRequest.asStateFlow()
+    private var pendingDriveAction: PendingDriveAction? = null
+    private var pendingRestoreCallback: ((Int?) -> Unit)? = null
     private val _backupState = MutableStateFlow<BackupState>(BackupState.Idle)
     val backupState: StateFlow<BackupState> = _backupState.asStateFlow()
+    private val dbGeneration = MutableStateFlow(0)
 
-    val allBabies: StateFlow<List<Baby>> = babyRepository.getAllBabiesStream()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allBabies: StateFlow<List<Baby>> = dbGeneration
+        .flatMapLatest { babyRepository.getAllBabiesStream() }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
@@ -64,22 +91,25 @@ class HomeScreenViewModel(
             initialValue = null
         )
 
-    val summary: StateFlow<HomeSummary> = combine(
-        breastFeedingRecordRepository.getBreastFeedingRecordsByBabyIdStream(babyId),
-        sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId)
-    ) { feeds, sleeps ->
-        val today = LocalDate.now()
-        val latestFeed = feeds.maxByOrNull { it.startTime }
-        val feedsToday = feeds.count { it.startTime.toLocalDate() == today }
-        val totalSleepTodayMillis = sleeps
-            .filter { it.startTime.toLocalDate() == today }
-            .sumOf { Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L) }
-        HomeSummary(
-            lastFeedTime = latestFeed?.startTime,
-            lastFeedSide = latestFeed?.side,
-            feedsToday = feedsToday,
-            sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis)
-        )
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val summary: StateFlow<HomeSummary> = dbGeneration.flatMapLatest {
+        combine(
+            breastFeedingRecordRepository.getBreastFeedingRecordsByBabyIdStream(babyId),
+            sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId)
+        ) { feeds, sleeps ->
+            val today = LocalDate.now()
+            val latestFeed = feeds.maxByOrNull { it.startTime }
+            val feedsToday = feeds.count { it.startTime.toLocalDate() == today }
+            val totalSleepTodayMillis = sleeps
+                .filter { it.startTime.toLocalDate() == today }
+                .sumOf { Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L) }
+            HomeSummary(
+                lastFeedTime = latestFeed?.startTime,
+                lastFeedSide = latestFeed?.side,
+                feedsToday = feedsToday,
+                sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis)
+            )
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -163,11 +193,190 @@ class HomeScreenViewModel(
         viewModelScope.launch {
             val result = backupManager.restore(uri)
             if (result.isSuccess) {
+                dbGeneration.value += 1
                 _backupState.value = BackupState.RestoreSuccess
-                val restoredBaby = resolveActiveBaby(allBabies.value, babyId)
+                val restoredBabies = babyRepository.getAllBabiesStream().first()
+                val restoredBaby = resolveActiveBaby(restoredBabies, babyId)
                 onResolvedBaby(restoredBaby?.id)
             } else {
                 _backupState.value = BackupState.Error(result.exceptionOrNull()?.message ?: "Restore failed")
+            }
+        }
+    }
+
+    fun connectGoogleDrive() {
+        if (_isCloudBusy.value) return
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            try {
+                when (val auth = googleAccountManager.authorizeDrive()) {
+                    is DriveAuthorizationResult.Authorized -> {
+                        finishDriveConnection(auth.accessToken)
+                    }
+                    is DriveAuthorizationResult.NeedsResolution -> {
+                        pendingDriveAction = PendingDriveAction.CONNECT
+                        _driveAuthRequest.value = auth.pendingIntent
+                    }
+                    is DriveAuthorizationResult.Failure -> {
+                        _backupState.value = BackupState.GoogleError(auth.message)
+                    }
+                }
+            } finally {
+                _isCloudBusy.value = false
+            }
+        }
+    }
+
+    fun disconnectGoogleDrive() {
+        if (_isCloudBusy.value) return
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            try {
+                googleAccountManager.disconnect()
+            } finally {
+                _isCloudBusy.value = false
+            }
+        }
+    }
+
+    fun backupToGoogleDrive() {
+        if (_isCloudBusy.value) return
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            try {
+                handleDriveBackupResult(googleAccountManager.backupToGoogleDrive())
+            } finally {
+                _isCloudBusy.value = false
+            }
+        }
+    }
+
+    fun restoreFromGoogleDrive(onResolvedBaby: (Int?) -> Unit) {
+        if (_isCloudBusy.value) return
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            try {
+                pendingRestoreCallback = onResolvedBaby
+                handleDriveRestoreResult(
+                    googleAccountManager.restoreFromGoogleDrive(),
+                    onResolvedBaby
+                )
+            } finally {
+                _isCloudBusy.value = false
+            }
+        }
+    }
+
+    fun consumeDriveAuthRequest() {
+        _driveAuthRequest.value = null
+    }
+
+    fun onDriveAuthorizationResult(
+        resultCode: Int,
+        resultIntent: Intent?,
+        cancelledMessage: String
+    ) {
+        val action = pendingDriveAction ?: return
+        val restoreCallback = pendingRestoreCallback
+        pendingDriveAction = null
+
+        val tokenResult = googleAccountManager.extractAccessTokenFromIntent(resultIntent)
+        val accessToken = tokenResult.getOrElse { error ->
+            pendingRestoreCallback = null
+            val message = if (resultCode != Activity.RESULT_OK && error.message.isNullOrBlank()) {
+                cancelledMessage
+            } else if (resultCode != Activity.RESULT_OK && error.cause == null) {
+                cancelledMessage
+            } else {
+                error.message ?: cancelledMessage
+            }
+            _backupState.value = BackupState.GoogleError(message)
+            return
+        }
+
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            try {
+                when (action) {
+                    PendingDriveAction.CONNECT -> {
+                        pendingRestoreCallback = null
+                        finishDriveConnection(accessToken)
+                    }
+                    PendingDriveAction.BACKUP -> {
+                        pendingRestoreCallback = null
+                        handleDriveBackupResult(
+                            googleAccountManager.backupToGoogleDrive(providedToken = accessToken)
+                        )
+                    }
+                    PendingDriveAction.RESTORE -> {
+                        handleDriveRestoreResult(
+                            googleAccountManager.restoreFromGoogleDrive(providedToken = accessToken),
+                            restoreCallback ?: {}
+                        )
+                    }
+                }
+            } finally {
+                _isCloudBusy.value = false
+            }
+        }
+    }
+
+    fun onDriveAuthorizationCancelled(message: String) {
+        pendingDriveAction = null
+        pendingRestoreCallback = null
+        _backupState.value = BackupState.GoogleError(message)
+    }
+
+    private suspend fun finishDriveConnection(accessToken: String) {
+        val result = googleAccountManager.completeConnection(accessToken)
+        result.fold(
+            onSuccess = { state ->
+                _backupState.value = BackupState.GoogleConnected(state.email)
+            },
+            onFailure = { error ->
+                _backupState.value = BackupState.GoogleError(
+                    error.message ?: "Failed to connect to Google Drive"
+                )
+            }
+        )
+    }
+
+    private fun handleDriveBackupResult(result: DriveOperationResult<DriveFileMetadata>) {
+        when (result) {
+            is DriveOperationResult.Success -> {
+                _backupState.value = BackupState.GoogleBackupSuccess
+            }
+            is DriveOperationResult.NeedsAuthorization -> {
+                pendingDriveAction = PendingDriveAction.BACKUP
+                _driveAuthRequest.value = result.pendingIntent
+            }
+            is DriveOperationResult.Failure -> {
+                _backupState.value = BackupState.GoogleError(result.message)
+            }
+        }
+    }
+
+    private suspend fun handleDriveRestoreResult(
+        result: DriveOperationResult<DriveFileMetadata>,
+        onResolvedBaby: (Int?) -> Unit
+    ) {
+        when (result) {
+            is DriveOperationResult.Success -> {
+                pendingRestoreCallback = null
+                dbGeneration.value += 1
+                _backupState.value = BackupState.GoogleRestoreSuccess
+                // Query the newly reopened database directly (old Flow values may be stale).
+                val restoredBabies = babyRepository.getAllBabiesStream().first()
+                val restoredBaby = resolveActiveBaby(restoredBabies, babyId)
+                onResolvedBaby(restoredBaby?.id)
+            }
+            is DriveOperationResult.NeedsAuthorization -> {
+                pendingDriveAction = PendingDriveAction.RESTORE
+                _driveAuthRequest.value = result.pendingIntent
+            }
+            is DriveOperationResult.Failure -> {
+                pendingRestoreCallback = null
+                _backupState.value = BackupState.GoogleError(result.message)
             }
         }
     }

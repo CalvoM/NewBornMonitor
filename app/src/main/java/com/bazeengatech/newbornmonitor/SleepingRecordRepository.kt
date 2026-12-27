@@ -11,20 +11,20 @@ interface SleepingRecordRepository {
 }
 
 class OfflineSleepingRecordRepository(
-    private val sleepingRecordDao: SleepingRecordDao
+    private val sleepingRecordDaoProvider: () -> SleepingRecordDao
 ) : SleepingRecordRepository {
     override fun getSleepingRecordsByBabyIdStream(babyID: Int): Flow<List<SleepingRecord>> =
-        sleepingRecordDao.getByBabyID(babyID)
+        sleepingRecordDaoProvider().getByBabyID(babyID)
 
     override suspend fun addSleepingRecord(record: SleepingRecord) =
-        sleepingRecordDao.add(record)
+        sleepingRecordDaoProvider().add(record)
 
     override suspend fun updateSleepingRecord(record: SleepingRecord) =
-        sleepingRecordDao.update(record)
+        sleepingRecordDaoProvider().update(record)
 
     override suspend fun deleteSleepingRecord(record: SleepingRecord) =
-        sleepingRecordDao.delete(record)
+        sleepingRecordDaoProvider().delete(record)
 
     override suspend fun deleteByBabyId(babyID: Int) =
-        sleepingRecordDao.deleteByBabyId(babyID)
+        sleepingRecordDaoProvider().deleteByBabyId(babyID)
 }

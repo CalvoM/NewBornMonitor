@@ -66,4 +66,71 @@ class DatabaseBackupManager(private val context: Context) {
             Result.failure(e)
         }
     }
+
+    suspend fun createSnapshotFile(destination: File): Result<File> = withContext(Dispatchers.IO) {
+        try {
+            destination.parentFile?.mkdirs()
+            if (destination.exists()) {
+                destination.delete()
+            }
+
+            // VACUUM INTO creates a consistent single-file SQLite snapshot (including WAL)
+            // without closing the active Room database.
+            val db = NewBornDatabase.getDB(context)
+            val escapedPath = destination.absolutePath.replace("'", "''")
+            db.openHelper.writableDatabase.execSQL("VACUUM INTO '$escapedPath';")
+
+            if (!destination.exists() || !isValidSqliteDatabase(destination)) {
+                return@withContext Result.failure(Exception("Failed to create valid database snapshot"))
+            }
+
+            Result.success(destination)
+        } catch (e: Exception) {
+            destination.delete()
+            Result.failure(e)
+        }
+    }
+
+    suspend fun replaceDatabaseFromFile(source: File): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!isValidSqliteDatabase(source)) {
+            return@withContext Result.failure(
+                Exception("Downloaded backup is not a valid SQLite database")
+            )
+        }
+        try {
+            NewBornDatabase.closeAndClearInstance()
+
+            val dbFile = context.getDatabasePath(DATABASE_NAME)
+            dbFile.parentFile?.mkdirs()
+
+            FileInputStream(source).use { inputStream ->
+                FileOutputStream(dbFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            NewBornDatabase.getDB(context)
+        }
+    }
+
+    companion object {
+        const val DATABASE_NAME = "newborn_database"
+        private val SQLITE_MAGIC_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+        fun isValidSqliteDatabase(file: File): Boolean {
+            if (!file.exists() || file.length() < SQLITE_MAGIC_HEADER.size) return false
+            return runCatching {
+                val header = ByteArray(SQLITE_MAGIC_HEADER.size)
+                val bytesRead = FileInputStream(file).use { it.read(header) }
+                bytesRead == SQLITE_MAGIC_HEADER.size && header.contentEquals(SQLITE_MAGIC_HEADER)
+            }.getOrDefault(false)
+        }
+    }
 }

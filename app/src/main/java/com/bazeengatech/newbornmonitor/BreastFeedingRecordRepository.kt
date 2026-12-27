@@ -11,20 +11,20 @@ interface BreastFeedingRecordRepository {
 }
 
 class OfflineBreastFeedingRecordRepository(
-    private val breastFeedingRecordDao: BreastFeedingRecordDao
+    private val breastFeedingRecordDaoProvider: () -> BreastFeedingRecordDao
 ) : BreastFeedingRecordRepository {
     override fun getBreastFeedingRecordsByBabyIdStream(babyID: Int): Flow<List<BreastFeedingRecord>> =
-        breastFeedingRecordDao.getByBabyID(babyID)
+        breastFeedingRecordDaoProvider().getByBabyID(babyID)
 
     override suspend fun addBreastFeedingRecord(record: BreastFeedingRecord) =
-        breastFeedingRecordDao.add(record)
+        breastFeedingRecordDaoProvider().add(record)
 
     override suspend fun updateBreastFeedingRecord(record: BreastFeedingRecord) =
-        breastFeedingRecordDao.update(record)
+        breastFeedingRecordDaoProvider().update(record)
 
     override suspend fun deleteBreastFeedingRecord(record: BreastFeedingRecord) =
-        breastFeedingRecordDao.delete(record)
+        breastFeedingRecordDaoProvider().delete(record)
 
     override suspend fun deleteByBabyId(babyID: Int) =
-        breastFeedingRecordDao.deleteByBabyId(babyID)
+        breastFeedingRecordDaoProvider().deleteByBabyId(babyID)
 }

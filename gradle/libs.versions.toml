@@ -17,6 +17,7 @@ composeGoogle = "1.8.3"
 ktSerializationJson = "1.8.1"
 lottie = "6.4.0"
 coil = "3.1.0"
+playServicesAuth = "22.0.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -44,6 +45,7 @@ androidx-compose-google-fonts = {group="androidx.compose.ui", name="ui-text-goog
 org-jetbrains-kotlinx-serialization-json = {group="org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref="ktSerializationJson"}
 lottie-compose = {group="com.airbnb.android", name="lottie-compose", version.ref="lottie"}
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

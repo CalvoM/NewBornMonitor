@@ -15,16 +15,16 @@ interface AppContainer {
 
 class AppDataContainer(private val context: Context) : AppContainer {
     override val babyRepository: BabyRepository by lazy {
-        OfflineBabyRepository(NewBornDatabase.getDB(context).babyDao())
+        OfflineBabyRepository { NewBornDatabase.getDB(context).babyDao() }
     }
     override val sleepingRecordRepository: SleepingRecordRepository by lazy {
-        OfflineSleepingRecordRepository(NewBornDatabase.getDB(context).sleepingRecordDao())
+        OfflineSleepingRecordRepository { NewBornDatabase.getDB(context).sleepingRecordDao() }
     }
     override val breastFeedingRecordRepository: BreastFeedingRecordRepository by lazy {
-        OfflineBreastFeedingRecordRepository(NewBornDatabase.getDB(context).breastFeedingRecordDao())
+        OfflineBreastFeedingRecordRepository { NewBornDatabase.getDB(context).breastFeedingRecordDao() }
     }
     override val milestoneRecordRepository: MilestoneRecordRepository by lazy {
-        OfflineMilestoneRecordRepository(NewBornDatabase.getDB(context).milestoneRecordDao())
+        OfflineMilestoneRecordRepository { NewBornDatabase.getDB(context).milestoneRecordDao() }
     }
 }
 

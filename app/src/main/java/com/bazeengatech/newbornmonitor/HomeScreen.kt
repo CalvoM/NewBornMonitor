@@ -1,6 +1,8 @@
 package com.bazeengatech.newbornmonitor
 
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,16 +25,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +49,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
@@ -72,8 +80,10 @@ import com.bazeengatech.newbornmonitor.ui.theme.LocalNurseryColors
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
 import kotlinx.serialization.Serializable
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Serializable
 data class HomeScreenRoute(val babyID: Int = 0)
@@ -103,6 +113,9 @@ fun HomeScreen(
     val summary by viewModel.summary.collectAsState()
     val allBabies by viewModel.allBabies.collectAsState()
     val activeBaby by viewModel.activeBaby.collectAsState()
+    val googleDriveState by viewModel.googleDriveState.collectAsState()
+    val isCloudBusy by viewModel.isCloudBusy.collectAsState()
+    val driveAuthRequest by viewModel.driveAuthRequest.collectAsState()
     var showSwitcherSheet by remember { mutableStateOf(false) }
 
     val baby = activeBaby ?: return
@@ -137,7 +150,36 @@ fun HomeScreen(
     val backupSuccessMsg = stringResource(R.string.backup_success)
     val restoreSuccessMsg = stringResource(R.string.restore_success)
     val backupErrorMsg = stringResource(R.string.backup_error)
+    val googleConnectSuccessMsg = stringResource(R.string.google_connect_success)
+    val googleConnectSuccessEmailMsg = stringResource(R.string.google_connect_success_with_email)
+    val googleBackupSuccessMsg = stringResource(R.string.google_backup_success)
+    val googleRestoreSuccessMsg = stringResource(R.string.google_restore_success)
+    val googleBackupErrorMsg = stringResource(R.string.google_backup_error)
+    val googleAuthCancelledMsg = stringResource(R.string.google_auth_cancelled)
     val duplicateTemplate = stringResource(R.string.duplicate_baby_name_error)
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK || result.data != null) {
+            viewModel.onDriveAuthorizationResult(
+                resultCode = result.resultCode,
+                resultIntent = result.data,
+                cancelledMessage = googleAuthCancelledMsg
+            )
+        } else {
+            viewModel.onDriveAuthorizationCancelled(googleAuthCancelledMsg)
+        }
+    }
+
+    LaunchedEffect(driveAuthRequest) {
+        driveAuthRequest?.let { pendingIntent ->
+            viewModel.consumeDriveAuthRequest()
+            driveAuthLauncher.launch(
+                IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+            )
+        }
+    }
 
     LaunchedEffect(backupState) {
         when (val state = backupState) {
@@ -147,6 +189,27 @@ fun HomeScreen(
             }
             is BackupState.RestoreSuccess -> {
                 snackbarHostState.showSnackbar(restoreSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleConnected -> {
+                val msg = if (!state.email.isNullOrBlank()) {
+                    String.format(googleConnectSuccessEmailMsg, state.email)
+                } else {
+                    googleConnectSuccessMsg
+                }
+                snackbarHostState.showSnackbar(msg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleBackupSuccess -> {
+                snackbarHostState.showSnackbar(googleBackupSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleRestoreSuccess -> {
+                snackbarHostState.showSnackbar(googleRestoreSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleError -> {
+                snackbarHostState.showSnackbar(String.format(googleBackupErrorMsg, state.message))
                 viewModel.resetBackupState()
             }
             is BackupState.Error -> {
@@ -232,6 +295,20 @@ fun HomeScreen(
             },
             onRestore = {
                 restoreLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+            },
+            googleDriveState = googleDriveState,
+            isCloudBusy = isCloudBusy,
+            onConnectGoogleDrive = { viewModel.connectGoogleDrive() },
+            onDisconnectGoogleDrive = { viewModel.disconnectGoogleDrive() },
+            onBackupToGoogle = { viewModel.backupToGoogleDrive() },
+            onRestoreFromGoogle = {
+                viewModel.restoreFromGoogleDrive { resolvedId ->
+                    if (resolvedId != null && resolvedId != requestedBabyId) {
+                        onSwitchBaby(resolvedId)
+                    } else if (resolvedId == null) {
+                        onAllBabiesDeleted()
+                    }
+                }
             }
         )
     }
@@ -293,7 +370,13 @@ fun HomeScreenContent(
     onCaptureMilestone: () -> Unit,
     onViewTimeline: () -> Unit = {},
     onBackup: () -> Unit = {},
-    onRestore: () -> Unit = {}
+    onRestore: () -> Unit = {},
+    googleDriveState: GoogleDriveAccountState = GoogleDriveAccountState(),
+    isCloudBusy: Boolean = false,
+    onConnectGoogleDrive: () -> Unit = {},
+    onDisconnectGoogleDrive: () -> Unit = {},
+    onBackupToGoogle: () -> Unit = {},
+    onRestoreFromGoogle: () -> Unit = {}
 ) {
     val nurseryColors = LocalNurseryColors.current
     val greeting = remember { greetingForHour(LocalDateTime.now().hour) }
@@ -440,9 +523,10 @@ fun HomeScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column {
+                // Local Phone Storage Backup & Restore
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.home_data_section),
                         style = MaterialTheme.typography.titleSmall,
@@ -453,41 +537,182 @@ fun HomeScreenContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onBackup,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = MaterialTheme.shapes.small
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Save,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.backup_database))
-                    }
+                        OutlinedButton(
+                            onClick = onBackup,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Save,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.backup_database))
+                        }
 
-                    OutlinedButton(
-                        onClick = onRestore,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Restore,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.restore_database))
+                        OutlinedButton(
+                            onClick = onRestore,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Restore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.restore_database))
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                // Google Drive Cloud Backup & Restore (Optional)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.google_account_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.google_account_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!googleDriveState.isConnected) {
+                        OutlinedButton(
+                            onClick = onConnectGoogleDrive,
+                            enabled = !isCloudBusy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            if (isCloudBusy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.link_google_account))
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (!googleDriveState.email.isNullOrBlank()) {
+                                            stringResource(R.string.google_account_linked, googleDriveState.email)
+                                        } else {
+                                            stringResource(R.string.google_account_linked_generic)
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val formattedLastBackup = remember(googleDriveState.lastBackupTimeIso) {
+                                        googleDriveState.lastBackupTimeIso?.let { iso ->
+                                            runCatching {
+                                                val localDateTime = Instant.parse(iso)
+                                                    .atZone(ZoneId.systemDefault())
+                                                    .toLocalDateTime()
+                                                formatDateTime(localDateTime)
+                                            }.getOrNull()
+                                        }
+                                    }
+                                    if (formattedLastBackup != null) {
+                                        Text(
+                                            text = stringResource(R.string.google_drive_last_backup, formattedLastBackup),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = onDisconnectGoogleDrive,
+                                    enabled = !isCloudBusy
+                                ) {
+                                    Text(stringResource(R.string.unlink_google_account))
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onBackupToGoogle,
+                                    enabled = !isCloudBusy,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    if (isCloudBusy) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.CloudUpload,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.backup_to_google),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onRestoreFromGoogle,
+                                    enabled = !isCloudBusy,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudDownload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.restore_from_google),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
