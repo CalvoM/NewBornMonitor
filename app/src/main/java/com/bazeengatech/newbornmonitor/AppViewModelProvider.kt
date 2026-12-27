@@ -12,7 +12,11 @@ object AppViewModelProvider {
             WelcomeScreenViewModel(NewBornMonitorApplication().container.babyRepository)
         }
         initializer {
-            HomeScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.babyRepository)
+            HomeScreenViewModel(
+                this.NewBornMonitorApplication(),
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.babyRepository
+            )
         }
         initializer {
             SleepingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.sleepingRecordRepository)
@@ -20,14 +24,23 @@ object AppViewModelProvider {
         initializer {
             SleepRecordingScreenViewModel(this.createSavedStateHandle(),NewBornMonitorApplication().container.sleepingRecordRepository)
         }
-        initializer {
-            TimerViewModel()
-        }
+
         initializer {
             FeedingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
         }
         initializer {
             FeedRecordingScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.breastFeedingRecordRepository)
+        }
+        initializer {
+            CaptureMilestoneScreenViewModel(this.createSavedStateHandle(), NewBornMonitorApplication().container.milestoneRecordRepository)
+        }
+        initializer {
+            TimelineScreenViewModel(
+                this.createSavedStateHandle(),
+                NewBornMonitorApplication().container.sleepingRecordRepository,
+                NewBornMonitorApplication().container.breastFeedingRecordRepository,
+                NewBornMonitorApplication().container.milestoneRecordRepository
+            )
         }
     }
 }

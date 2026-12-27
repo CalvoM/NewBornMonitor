@@ -1,6 +1,10 @@
 package com.bazeengatech.newbornmonitor
 
-import android.util.Log
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,66 +18,108 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
 
 @Serializable
 data class SleepingRecordScreenRoute(val babyID: Int)
 
-object SleepRecordingScreenOptions: ScreenOptions{
+object SleepRecordingScreenOptions : ScreenOptions {
     override val appBarTitle: Int
         get() = R.string.sleep_recording_title
 }
-
 
 @Composable
 fun SleepRecordingScreen(
     modifier: Modifier = Modifier,
     babyID: Int,
-    navigateBack: ()->Unit = {},
-    timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory),
+    navigateBack: () -> Unit = {},
     sleepingScreenViewModel: SleepRecordingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
-){
-    val timerValue by timerViewModel.timer.collectAsState()
-    val timerIsPaused by timerViewModel.isPaused.collectAsState()
+) {
+    val context = LocalContext.current
+    var timerService by remember { mutableStateOf<StopWatchService?>(null) }
+    var isBound by remember { mutableStateOf(false) }
+
+    val connection = remember {
+        object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val binder = service as StopWatchService.StopWatchBinder
+                timerService = binder.getService()
+                isBound = true
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                timerService = null
+                isBound = false
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val intent = Intent(context, StopWatchService::class.java)
+        context.startService(intent)
+        context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        onDispose {
+            if (isBound) {
+                context.unbindService(connection)
+                isBound = false
+            }
+        }
+    }
+
+    val timerValue = timerService?.timerSeconds?.collectAsState()?.value ?: 0L
+    val isTimerPaused = timerService?.isPaused?.collectAsState()?.value ?: true
     val sleepingRecords by sleepingScreenViewModel.sleepingRecords.collectAsState()
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             NewBornMonitorAppBar(
                 modifier,
-                title= stringResource(SleepRecordingScreenOptions.appBarTitle), navigateBack=navigateBack)
-        },
-    )
-    {innerPadding ->
-            SleepRecordingScreenComponents(
-                modifier = Modifier.padding(innerPadding),
-                timerValue = timerValue,
-                isTimerPaused = timerIsPaused,
-                onStart = {
-                    val record = SleepingRecord(babyId=babyID, startTime = LocalDateTime.now(), stopTime = LocalDateTime.now())
-                    sleepingScreenViewModel.addRecord(record)
-                    timerViewModel.startTimer()
-                          },
-                onStopAndSave = {
-                    var record = sleepingRecords!!.first<SleepingRecord>()
-                    record.stopTime = LocalDateTime.now()
-                    sleepingScreenViewModel.updateRecord(record)
-                    timerViewModel.pauseTimer()
-                                },
-                onReset = {timerViewModel.stopTimer()}
+                title = stringResource(SleepRecordingScreenOptions.appBarTitle),
+                navigateBack = navigateBack
             )
-        }
+        },
+    ) { innerPadding ->
+        SleepRecordingScreenComponents(
+            modifier = Modifier.padding(innerPadding),
+            timerValue = timerValue,
+            isTimerPaused = isTimerPaused,
+            onStart = {
+                val record = SleepingRecord(
+                    babyId = babyID,
+                    startTime = LocalDateTime.now(),
+                    stopTime = LocalDateTime.now()
+                )
+                sleepingScreenViewModel.addRecord(record)
+                timerService?.startTimer()
+            },
+            onStopAndSave = {
+                val record = sleepingRecords?.firstOrNull() ?: return@SleepRecordingScreenComponents
+                record.stopTime = LocalDateTime.now()
+                sleepingScreenViewModel.updateRecord(record)
+                timerService?.pauseTimer()
+            },
+            onReset = {
+                timerService?.stopAndReset()
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -85,15 +131,14 @@ fun SleepRecordingScreenComponents(
     onStart: () -> Unit = {},
     onStopAndSave: () -> Unit = {},
     onReset: () -> Unit = {},
-){
+) {
     Box(
-        modifier = modifier
-            .fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Image(
             modifier = Modifier.align(Alignment.Center),
-            painter= painterResource(R.drawable.baby_sleep_timer_icon),
+            painter = painterResource(R.drawable.baby_sleep_timer_icon),
             contentDescription = null
         )
         Text(
@@ -106,7 +151,7 @@ fun SleepRecordingScreenComponents(
             fontSize = 52.sp
         )
         Button(
-            onClick = {onStart()},
+            onClick = { onStart() },
             enabled = isTimerPaused,
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,12 +163,11 @@ fun SleepRecordingScreenComponents(
         ) {
             Text(
                 text = "START",
-                modifier = Modifier,
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )
         }
         Button(
-            onClick = {onStopAndSave()},
+            onClick = { onStopAndSave() },
             enabled = timerValue > 0,
             modifier = Modifier
                 .fillMaxWidth()
@@ -135,12 +179,11 @@ fun SleepRecordingScreenComponents(
         ) {
             Text(
                 text = "STOP & SAVE",
-                modifier = Modifier,
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )
         }
         Button(
-            onClick = {onReset()},
+            onClick = { onReset() },
             enabled = timerValue > 0,
             modifier = Modifier
                 .fillMaxWidth()
@@ -152,10 +195,8 @@ fun SleepRecordingScreenComponents(
         ) {
             Text(
                 text = "RESET",
-                modifier = Modifier,
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )
         }
-
-}
+    }
 }

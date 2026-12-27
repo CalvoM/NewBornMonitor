@@ -37,6 +37,9 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
                             onCaptureMilestone = {
                                 navHostController.navigate(CaptureMilestoneScreenRoute(baby.id)){}
                             },
+                            onViewTimeline = {
+                                navHostController.navigate(TimelineScreenRoute(baby.id)){}
+                            }
                 )
             }
         }
@@ -59,16 +62,28 @@ fun NewBornNavHost(modifier: Modifier = Modifier, navHostController: NavHostCont
                 }
             )
         }
-        composable<CaptureMilestoneScreenRoute>{
-            CaptureMilestoneScreen(modifier,navigateBack = {navHostController.popBackStack()})
+        composable<CaptureMilestoneScreenRoute>{ backStackEntry ->
+            val route = backStackEntry.toRoute<CaptureMilestoneScreenRoute>()
+            CaptureMilestoneScreen(
+                modifier = modifier,
+                babyID = route.babyID,
+                navigateBack = { navHostController.popBackStack() }
+            )
         }
         composable<SleepingRecordScreenRoute>() {backStackEntry ->
-            val route = backStackEntry.toRoute<SleepingScreenRoute>()
+            val route = backStackEntry.toRoute<SleepingRecordScreenRoute>()
             SleepRecordingScreen(babyID = route.babyID, navigateBack = {navHostController.popBackStack()})
         }
         composable<FeedRecordingScreenRoute>{backStackEntry->
-            val route = backStackEntry.toRoute<FeedingScreenRoute>()
+            val route = backStackEntry.toRoute<FeedRecordingScreenRoute>()
             FeedRecordingScreen(babyID=route.babyID, navigateBack = {navHostController.popBackStack()})
+        }
+        composable<TimelineScreenRoute>{ backStackEntry ->
+            val route = backStackEntry.toRoute<TimelineScreenRoute>()
+            TimelineScreen(
+                modifier = modifier,
+                navigateBack = { navHostController.popBackStack() }
+            )
         }
     }
 }

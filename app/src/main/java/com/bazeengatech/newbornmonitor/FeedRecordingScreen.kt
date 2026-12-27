@@ -1,13 +1,16 @@
 package com.bazeengatech.newbornmonitor
 
-import androidx.compose.foundation.Image
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -22,13 +25,15 @@ import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -39,13 +44,12 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import kotlinx.serialization.Serializable
-import java.nio.file.WatchEvent
 import java.time.LocalDateTime
 
 @Serializable
 data class FeedRecordingScreenRoute(val babyID: Int)
 
-object FeedRecordingScreenOptions: ScreenOptions{
+object FeedRecordingScreenOptions : ScreenOptions {
     override val appBarTitle: Int
         get() = R.string.feed_recording_title
 }
@@ -53,24 +57,62 @@ object FeedRecordingScreenOptions: ScreenOptions{
 @Composable
 fun FeedRecordingScreen(
     modifier: Modifier = Modifier,
-    babyID:Int,
-    navigateBack: ()->Unit = {},
-    timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory)
-){
+    babyID: Int,
+    navigateBack: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    var timerService by remember { mutableStateOf<StopWatchService?>(null) }
+    var isBound by remember { mutableStateOf(false) }
+
+    val connection = remember {
+        object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val binder = service as StopWatchService.StopWatchBinder
+                timerService = binder.getService()
+                isBound = true
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                timerService = null
+                isBound = false
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val intent = Intent(context, StopWatchService::class.java)
+        context.startService(intent)
+        context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        onDispose {
+            if (isBound) {
+                context.unbindService(connection)
+                isBound = false
+            }
+        }
+    }
+
+    val timerValue = timerService?.timerSeconds?.collectAsState()?.value ?: 0L
+    val isTimerRunning = timerService?.isRunning?.collectAsState()?.value ?: false
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             NewBornMonitorAppBar(
                 modifier,
-                title= stringResource(FeedRecordingScreenOptions.appBarTitle), navigateBack=navigateBack)
+                title = stringResource(FeedRecordingScreenOptions.appBarTitle),
+                navigateBack = navigateBack
+            )
         },
-    ){innerPadding->
+    ) { innerPadding ->
         FeedRecordingScreenComponents(
             modifier = Modifier.padding(innerPadding),
-            babyID=babyID,
+            babyID = babyID,
+            timerValue = timerValue,
+            isTimerRunning = isTimerRunning,
+            onStart = { timerService?.startTimer() },
+            onStop = { timerService?.pauseTimer() }
         )
     }
-
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -78,19 +120,21 @@ fun FeedRecordingScreen(
 fun FeedRecordingScreenComponents(
     modifier: Modifier = Modifier,
     babyID: Int,
-    timerViewModel: TimerViewModel = viewModel(factory= AppViewModelProvider.Factory),
+    timerValue: Long = 0L,
+    isTimerRunning: Boolean = false,
+    onStart: () -> Unit = {},
+    onStop: () -> Unit = {},
     feedingViewModel: FeedRecordingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
-){
-    val timerValue by timerViewModel.timer.collectAsState()
-    val isTimerPlaying by timerViewModel.isPlaying.collectAsState()
+) {
     val breastFeedingRecords by feedingViewModel.breastFeedingRecords.collectAsState()
     val breastSideOptions = listOf("Left", "Right")
     val (selectedOption, onOptionSelected) = remember { mutableStateOf(breastSideOptions[0]) }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
         horizontalAlignment = Alignment.CenterHorizontally
-    ){
+    ) {
         Column(
             modifier = Modifier
                 .padding(horizontal = 32.dp, vertical = 16.dp)
@@ -101,12 +145,12 @@ fun FeedRecordingScreenComponents(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-           Text(
-               text = timerValue.formatTime(),
-               style = MaterialTheme.typography.bodyLargeEmphasized,
-               fontSize = 52.sp,
-               color = MaterialTheme.colorScheme.onPrimary,
-           )
+            Text(
+                text = timerValue.formatTime(),
+                style = MaterialTheme.typography.bodyLargeEmphasized,
+                fontSize = 52.sp,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
@@ -114,17 +158,16 @@ fun FeedRecordingScreenComponents(
                 Button(
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     onClick = {
-                        timerViewModel.stopTimer()
                         val now = LocalDateTime.now()
                         val record = BreastFeedingRecord(
-                            babyId=babyID,
+                            babyId = babyID,
                             startTime = now,
                             stopTime = now,
-                            side= BreastSide.valueOf(selectedOption.uppercase())
+                            side = BreastSide.valueOf(selectedOption.uppercase())
                         )
                         feedingViewModel.addRecord(record)
-                        timerViewModel.startTimer()
-                              },
+                        onStart()
+                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                 ) {
@@ -137,11 +180,11 @@ fun FeedRecordingScreenComponents(
                 Button(
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     onClick = {
-                        var record = breastFeedingRecords!!.first<BreastFeedingRecord>()
+                        val record = breastFeedingRecords?.firstOrNull() ?: return@Button
                         record.stopTime = LocalDateTime.now()
                         feedingViewModel.updateRecord(record)
-                        timerViewModel.pauseTimer()
-                              },
+                        onStop()
+                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -161,13 +204,13 @@ fun FeedRecordingScreenComponents(
             Row(
                 modifier = Modifier.selectableGroup(),
                 horizontalArrangement = Arrangement.Center
-            ){
+            ) {
                 breastSideOptions.forEach { text ->
                     Row(
                         Modifier
                             .weight(1f)
                             .padding(horizontal = 48.dp)
-                            .padding(bottom=16.dp)
+                            .padding(bottom = 16.dp)
                             .selectable(
                                 selected = (text == selectedOption),
                                 onClick = { onOptionSelected(text) },
@@ -183,7 +226,7 @@ fun FeedRecordingScreenComponents(
                                 disabledSelectedColor = MaterialTheme.colorScheme.onPrimary,
                                 disabledUnselectedColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            onClick = null // null recommended for accessibility with screen readers
+                            onClick = null
                         )
                         Text(
                             text = text,
@@ -200,7 +243,7 @@ fun FeedRecordingScreenComponents(
             composition = composition,
             iterations = LottieConstants.IterateForever,
             modifier = Modifier.size(350.dp),
-            isPlaying = isTimerPlaying
+            isPlaying = isTimerRunning
         )
     }
 }

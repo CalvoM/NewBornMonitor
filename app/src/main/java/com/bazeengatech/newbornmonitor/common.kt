@@ -7,6 +7,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -39,33 +41,64 @@ fun Long.formatDuration(): String{
     val seconds = totalSeconds%60
     return String.format("%02dh %02dm %02ds",hours, minutes, seconds)
 }
-@Database(entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class], version=1)
+
+
+@Database(entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class, MilestoneRecord::class], version = 2)
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
     abstract fun babyDao(): BabyDao
     abstract fun sleepingRecordDao(): SleepingRecordDao
     abstract fun breastFeedingRecordDao(): BreastFeedingRecordDao
-    companion object{
+    abstract fun milestoneRecordDao(): MilestoneRecordDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `newborn_milestone_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `babyId` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT,
+                        `imagePath` TEXT,
+                        `recordedAt` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var Instance: NewBornDatabase? = null
-        fun getDB(context: Context): NewBornDatabase{
-            return Instance?:synchronized(this){
+
+        fun getDB(context: Context): NewBornDatabase {
+            return Instance ?: synchronized(this) {
                 Room.databaseBuilder(
                     context.applicationContext,
                     NewBornDatabase::class.java, "newborn_database"
-                ).fallbackToDestructiveMigration(true)
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
-                    .also{Instance = it}
+                    .also { Instance = it }
+            }
+        }
+
+        fun closeAndClearInstance() {
+            synchronized(this) {
+                Instance?.close()
+                Instance = null
             }
         }
     }
 }
 
-fun formatDateTime(d: LocalDateTime, pattern: String = "hh:mma"): String{
+fun formatDateTime(d: LocalDateTime, pattern: String = "d MMM uuuu, hh:mma"): String{
     val formatter = DateTimeFormatter.ofPattern(pattern)
     return d.format(formatter)
 }
-fun formatDate(d: LocalDate, pattern: String = "HH:mma"): String{
+fun formatDate(d: LocalDate, pattern: String = "d MMM uuuu"): String{
     val formatter = DateTimeFormatter.ofPattern(pattern)
     return d.format(formatter)
 }

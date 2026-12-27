@@ -68,4 +68,5 @@ dependencies {
     implementation(libs.androidx.compose.google.fonts)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
     implementation(libs.lottie.compose)
+    implementation(libs.coil.compose)
 }

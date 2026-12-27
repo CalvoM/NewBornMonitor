@@ -4,7 +4,21 @@
     <string name="welcome_title">Welcome</string>
     <string name="feeding_screen_title">Feeding</string>
     <string name="sleeping_screen_title">Sleeping</string>
-    <string name="capture_milestone_title">Milestone</string>
+    <string name="capture_milestone_title">Milestones</string>
+    <string name="timeline_screen_title">Timeline</string>
     <string name="sleep_recording_title">Sleeping</string>
     <string name="feed_recording_title">Feeding</string>
+    <string name="milestone_title_label">Milestone Title</string>
+    <string name="milestone_desc_label">Description (optional)</string>
+    <string name="take_photo_button">Take Photo</string>
+    <string name="save_milestone_button">Save Milestone</string>
+    <string name="add_milestone_fab">Add Milestone</string>
+    <string name="no_milestones_text">No milestones captured yet</string>
+    <string name="timer_notification_title">Newborn Monitor Timer</string>
+    <string name="timer_notification_text">Timer active</string>
+    <string name="backup_database">Backup Database</string>
+    <string name="restore_database">Restore from Backup</string>
+    <string name="backup_success">Database backed up successfully</string>
+    <string name="restore_success">Database restored successfully</string>
+    <string name="backup_error">Database operation failed: %s</string>
 </resources>
