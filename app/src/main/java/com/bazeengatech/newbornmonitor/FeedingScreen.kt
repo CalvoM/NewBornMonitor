@@ -1,11 +1,10 @@
 package com.bazeengatech.newbornmonitor
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,40 +12,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.TipsAndUpdates
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.serialization.Serializable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
+import com.bazeengatech.newbornmonitor.ui.components.NurseryEmptyState
+import com.bazeengatech.newbornmonitor.ui.components.NurserySectionHeader
+import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
+import com.bazeengatech.newbornmonitor.ui.components.SideBadge
+import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
+import kotlinx.serialization.Serializable
 import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Serializable
 data class FeedingScreenRoute(val babyID: Int)
 
-object FeedingScreenOptions: ScreenOptions{
+object FeedingScreenOptions : ScreenOptions {
     override val appBarTitle: Int
         get() = R.string.feeding_screen_title
 }
@@ -54,158 +60,240 @@ object FeedingScreenOptions: ScreenOptions{
 @Composable
 fun FeedingScreen(
     modifier: Modifier = Modifier,
-    navigateBack: ()->Unit = {},
-    onStartFeeding: ()->Unit = {},
-){
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                NewBornMonitorAppBar(modifier, title= stringResource(FeedingScreenOptions.appBarTitle),navigateBack=navigateBack)
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = onStartFeeding,
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Start Feeding")
-                }
-            }
+    navigateBack: () -> Unit = {},
+    onStartFeeding: () -> Unit = {},
+    viewModel: FeedingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    val records by viewModel.groupedRecords.collectAsState()
+    val lastFeed by viewModel.lastFeed.collectAsState()
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            NurseryTopAppBar(
+                title = stringResource(FeedingScreenOptions.appBarTitle),
+                onNavigateBack = navigateBack
             )
-        {innerPadding ->
-        FeedingScreenComponents(modifier.padding(innerPadding))
+        },
+        floatingActionButton = {
+            if (records.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = onStartFeeding,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.start_feed_fab)) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = MaterialTheme.shapes.medium
+                )
+            }
+        }
+    ) { innerPadding ->
+        FeedingScreenContent(
+            modifier = modifier.padding(innerPadding),
+            groupedRecords = records,
+            lastFeed = lastFeed,
+            onStartFeeding = onStartFeeding
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FeedingScreenComponents(
+fun FeedingScreenContent(
     modifier: Modifier = Modifier,
-    viewModel: FeedingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
-){
-    val records by viewModel.groupedRecords.collectAsState()
-    if(records.isEmpty() == true){
-        Column(
+    groupedRecords: Map<LocalDate, List<BreastFeedingRecord>>,
+    lastFeed: BreastFeedingRecord? = null,
+    onStartFeeding: () -> Unit = {}
+) {
+    if (groupedRecords.isEmpty()) {
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.Center
         ) {
-            Image(
-                modifier = Modifier
-                    .size(240.dp),
-                painter= painterResource(R.drawable.baby_suckling_thumb_icon),
-                contentDescription = null,
-            )
-            Text(
-                text = "No feeding records yet",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Tap the + button to record a breastfeeding session.",
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            NurseryEmptyState(
+                title = stringResource(R.string.no_feeds_title),
+                subtitle = stringResource(R.string.no_feeds_subtitle),
+                illustrationRes = R.drawable.baby_suckling_thumb_icon,
+                actionLabel = stringResource(R.string.log_first_feed),
+                onAction = onStartFeeding
             )
         }
-    }else{
+    } else {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            records.forEach{(date, records)->
-                val dateStr = formatDate(date,"d MMM uuuu")
-                item {
-                    Text(
-                        text = dateStr,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary
+            lastFeed?.let { latest ->
+                item(key = "next_side_banner") {
+                    NextSideBanner(lastFeed = latest)
+                }
+            }
+
+            groupedRecords.forEach { (date, dayRecords) ->
+                val totalMillis = dayRecords.sumOf {
+                    Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L)
+                }
+                val summaryText = "${dayRecords.size} • ${formatCompactDuration(Duration.ofMillis(totalMillis))}"
+
+                item(key = "header_$date") {
+                    NurserySectionHeader(
+                        title = formatRelativeDate(date),
+                        summary = summaryText,
+                        accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
-                items(records){record ->
-                    FeedingRecordCard(record)
+                items(dayRecords, key = { it.id }) { record ->
+                    FeedingRecordCard(record = record)
                 }
             }
         }
     }
 }
 
-@SuppressLint("DefaultLocale")
 @Composable
-fun FeedingRecordCard(record: BreastFeedingRecord) {
-    var timeText = ""
-    val timeRangeText = "${formatDateTime(record.startTime)} - ${formatDateTime(record.stopTime)}"
-    val duration = Duration.between(record.startTime, record.stopTime)
-    val hours = duration.toHours()
-    val minutes = duration.toMinutes() % 60
-    val seconds = duration.seconds % 60
+private fun NextSideBanner(lastFeed: BreastFeedingRecord) {
+    val lastSideText = stringResource(
+        if (lastFeed.side == BreastSide.LEFT) R.string.side_left_short else R.string.side_right_short
+    )
+    val nextSideText = stringResource(
+        if (lastFeed.side == BreastSide.LEFT) R.string.side_right_short else R.string.side_left_short
+    )
 
-    if(hours > 0){
-        timeText+="${hours}h "
-    }
-    if(minutes > 0){
-        timeText+="${minutes}m "
-    }
-    if(seconds > 0 || (hours == 0L && minutes == 0L)){
-        timeText+="${seconds}s"
-    }
-
-    val sideColor = if (record.side == BreastSide.LEFT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    NurseryCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
     ) {
         Row(
             modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.TipsAndUpdates,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = stringResource(
+                    R.string.next_side_banner,
+                    formatTimeAgo(lastFeed.startTime),
+                    lastSideText,
+                    nextSideText
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+fun FeedingRecordCard(record: BreastFeedingRecord) {
+    val duration = Duration.between(record.startTime, record.stopTime)
+    val isLeft = record.side == BreastSide.LEFT
+    val iconBg = if (isLeft) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val iconTint = if (isLeft) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    NurseryCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChildCare,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "🍼 Feeding Session",
+                    text = formatCompactDuration(duration),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = timeRangeText,
+                    text = formatTimeRange(record.startTime, record.stopTime),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Duration: $timeText",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(sideColor.copy(alpha = 0.2f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = record.side.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = sideColor
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            SideBadge(side = record.side)
+        }
+    }
+}
+
+@Preview(name = "Feeding List (Day)", showSystemUi = true)
+@Composable
+private fun FeedingScreenLightPreview() {
+    val now = LocalDateTime.now()
+    val sample = listOf(
+        BreastFeedingRecord(1, 1, now.minusMinutes(95), now.minusMinutes(73), BreastSide.LEFT),
+        BreastFeedingRecord(2, 1, now.minusHours(4), now.minusHours(4).plusMinutes(18), BreastSide.RIGHT)
+    )
+    NewbornMonitorTheme(darkTheme = false) {
+        Scaffold(topBar = { NurseryTopAppBar(title = "Feeding", onNavigateBack = {}) }) { padding ->
+            FeedingScreenContent(
+                modifier = Modifier.padding(padding),
+                groupedRecords = sample.groupBy { it.startTime.toLocalDate() },
+                lastFeed = sample.first()
+            )
+        }
+    }
+}
+
+@Preview(name = "Feeding Empty (3 AM Night)", showSystemUi = true)
+@Composable
+private fun FeedingScreenEmptyDarkPreview() {
+    NewbornMonitorTheme(darkTheme = true) {
+        Scaffold(topBar = { NurseryTopAppBar(title = "Feeding", onNavigateBack = {}) }) { padding ->
+            FeedingScreenContent(
+                modifier = Modifier.padding(padding),
+                groupedRecords = emptyMap()
+            )
         }
     }
 }
