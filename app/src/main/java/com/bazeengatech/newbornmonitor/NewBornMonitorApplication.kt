@@ -11,6 +11,7 @@ interface AppContainer {
     val sleepingRecordRepository: SleepingRecordRepository
     val breastFeedingRecordRepository: BreastFeedingRecordRepository
     val milestoneRecordRepository: MilestoneRecordRepository
+    val googleAccountManager: GoogleAccountManager
 }
 
 class AppDataContainer(private val context: Context) : AppContainer {
@@ -26,6 +27,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
     override val milestoneRecordRepository: MilestoneRecordRepository by lazy {
         OfflineMilestoneRecordRepository { NewBornDatabase.getDB(context).milestoneRecordDao() }
     }
+    override val googleAccountManager: GoogleAccountManager by lazy {
+        GoogleAccountManager(context)
+    }
 }
 
 class NewBornMonitorApplication : Application() {
@@ -39,19 +43,28 @@ class NewBornMonitorApplication : Application() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            val timerChannel = NotificationChannel(
                 TIMER_CHANNEL_ID,
                 "Timer Service Channel",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Notifications for running timer"
             }
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager?.createNotificationChannel(channel)
+            val backupChannel = NotificationChannel(
+                BACKUP_CHANNEL_ID,
+                getString(R.string.auto_backup_notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.auto_backup_notif_channel_desc)
+            }
+            notificationManager?.createNotificationChannel(timerChannel)
+            notificationManager?.createNotificationChannel(backupChannel)
         }
     }
 
     companion object {
         const val TIMER_CHANNEL_ID = "timer_channel"
+        const val BACKUP_CHANNEL_ID = "backup_alerts_channel"
     }
 }

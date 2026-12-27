@@ -52,6 +52,9 @@ fun NewBornNavHost(
                 onViewTimeline = { baby ->
                     navHostController.navigate(TimelineScreenRoute(baby.id))
                 },
+                onOpenBackupSettings = { baby ->
+                    navHostController.navigate(BackupSettingsScreenRoute(baby.id))
+                },
                 viewModel = viewModel
             )
         }
@@ -103,6 +106,21 @@ fun NewBornNavHost(
             TimelineScreen(
                 modifier = modifier,
                 navigateBack = { navHostController.popBackStack() }
+            )
+        }
+        composable<BackupSettingsScreenRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<BackupSettingsScreenRoute>()
+            BackupSettingsScreen(
+                modifier = modifier,
+                currentBabyId = route.babyID,
+                navigateBack = { navHostController.popBackStack() },
+                onRestoreResolved = { resolvedId ->
+                    if (resolvedId != null) {
+                        onSwitchBaby(resolvedId)
+                    } else {
+                        onAllBabiesDeleted()
+                    }
+                }
             )
         }
     }

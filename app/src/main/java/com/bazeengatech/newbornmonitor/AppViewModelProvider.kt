@@ -60,6 +60,13 @@ object AppViewModelProvider {
                 NewBornMonitorApplication().container.milestoneRecordRepository
             )
         }
+        initializer {
+            val app = NewBornMonitorApplication()
+            BackupSettingsViewModel(
+                app,
+                app.container.babyRepository
+            )
+        }
     }
 }
 

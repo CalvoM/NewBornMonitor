@@ -11,8 +11,19 @@
 
     <!-- Accessibility & Navigation -->
     <string name="navigate_back">Navigate back</string>
+    <string name="open_navigation_menu">Open menu</string>
     <string name="switch_to_day_mode">Switch to day mode</string>
     <string name="switch_to_night_mode">Switch to 3 AM night mode</string>
+    <string name="drawer_section_track">Track</string>
+    <string name="drawer_section_manage">Manage</string>
+    <string name="drawer_home">Home</string>
+    <string name="drawer_your_children">Your Children</string>
+    <string name="drawer_backup_cloud">Backup &amp; Cloud</string>
+    <string name="drawer_switch_child">Switch child</string>
+    <string name="drawer_night_mode_on">3 AM Night Mode</string>
+    <string name="drawer_day_mode_on">Day Mode</string>
+    <string name="backup_settings_title">Backup &amp; Cloud</string>
+    <string name="backup_settings_subtitle">Keep your baby\'s logs safe locally or in Google Drive.</string>
 
     <!-- Welcome -->
     <string name="welcome_headline">Welcome to your calm nursery</string>
@@ -61,6 +72,22 @@
     <string name="google_restore_success">Restored from Google Drive</string>
     <string name="google_backup_error">Google Drive failed: %s</string>
     <string name="google_auth_cancelled">Google Drive sign-in was cancelled</string>
+    <string name="auto_backup_title">Automatic Backup</string>
+    <string name="auto_backup_off">Off</string>
+    <string name="auto_backup_daily">Daily</string>
+    <string name="auto_backup_twice_daily">2× Daily</string>
+    <string name="auto_backup_wifi_only">Wi-Fi only</string>
+    <string name="auto_backup_hint_off">Automatic cloud backups are off.</string>
+    <string name="auto_backup_hint_daily_wifi">Backs up automatically about once a day on Wi-Fi.</string>
+    <string name="auto_backup_hint_daily_any">Backs up automatically about once a day on any network.</string>
+    <string name="auto_backup_hint_twice_wifi">Backs up automatically about twice a day on Wi-Fi.</string>
+    <string name="auto_backup_hint_twice_any">Backs up automatically about twice a day on any network.</string>
+    <string name="auto_backup_needs_reauth">Reconnect Google Drive to resume automatic backups.</string>
+    <string name="auto_backup_last_failed">Last automatic backup failed: %s</string>
+    <string name="auto_backup_notif_channel_name">Backup Alerts</string>
+    <string name="auto_backup_notif_channel_desc">Alerts when Google Drive backup needs attention</string>
+    <string name="auto_backup_notif_reauth_title">Google Drive backup paused</string>
+    <string name="auto_backup_notif_reauth_body">Open Newborn Monitor and reconnect Google Drive to resume automatic backups.</string>
 
     <!-- Feeding -->
     <string name="side_left">Left Breast</string>

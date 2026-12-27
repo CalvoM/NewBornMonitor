@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
@@ -60,6 +62,10 @@ class GoogleAccountManager(
 
     @Volatile
     private var cachedAccessToken: String? = null
+
+    fun refreshAccountState() {
+        _accountState.value = readAccountState()
+    }
 
     suspend fun authorizeDrive(): DriveAuthorizationResult = withContext(Dispatchers.IO) {
         try {
@@ -127,6 +133,7 @@ class GoogleAccountManager(
 
                 val newState = readAccountState()
                 _accountState.value = newState
+                BackupSchedulePreferences.clearStatusWarning(context)
                 Result.success(newState)
             } catch (e: Exception) {
                 if (e is DriveApiException && e.statusCode == 401) {
@@ -154,6 +161,9 @@ class GoogleAccountManager(
             }
         }
 
+        runCatching { PeriodicDriveBackupScheduler.cancel(context) }
+        BackupSchedulePreferences.resetToOff(context)
+
         prefs.edit()
             .remove(KEY_IS_CONNECTED)
             .remove(KEY_LINKED_EMAIL)
@@ -164,52 +174,55 @@ class GoogleAccountManager(
 
     suspend fun backupToGoogleDrive(
         providedToken: String? = null
-    ): DriveOperationResult<DriveFileMetadata> = withContext(Dispatchers.IO) {
-        val token = when (val auth = resolveToken(providedToken)) {
-            is DriveAuthorizationResult.Authorized -> auth.accessToken
-            is DriveAuthorizationResult.NeedsResolution -> {
-                return@withContext DriveOperationResult.NeedsAuthorization(auth.pendingIntent)
-            }
-            is DriveAuthorizationResult.Failure -> {
-                return@withContext DriveOperationResult.Failure(auth.message)
-            }
-        }
-
-        val snapshotFile = File(context.cacheDir, BACKUP_SNAPSHOT_FILE_NAME)
-        try {
-            val snapshotResult = databaseBackupManager.createSnapshotFile(snapshotFile)
-            val fileToUpload = snapshotResult.getOrElse { error ->
-                return@withContext DriveOperationResult.Failure(
-                    error.message ?: "Failed to prepare database backup"
-                )
-            }
-
-            val uploaded = executeWithTokenRetry(token, allowRetry = providedToken == null) { activeToken ->
-                ensureConnectedMetadata(activeToken)
-                driveClient.uploadBackup(activeToken, fileToUpload)
-            }
-
-            val lastBackupIso = uploaded.modifiedTime ?: java.time.Instant.now().toString()
-            prefs.edit()
-                .putBoolean(KEY_IS_CONNECTED, true)
-                .putString(KEY_LAST_BACKUP_ISO, lastBackupIso)
-                .apply()
-            _accountState.value = readAccountState()
-
-            DriveOperationResult.Success(uploaded)
-        } catch (e: DriveApiException) {
-            if (e.statusCode == 401) {
-                clearCachedToken(token)
-                val reauth = authorizeDrive()
-                if (reauth is DriveAuthorizationResult.NeedsResolution) {
-                    return@withContext DriveOperationResult.NeedsAuthorization(reauth.pendingIntent)
+    ): DriveOperationResult<DriveFileMetadata> = backupMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val token = when (val auth = resolveToken(providedToken)) {
+                is DriveAuthorizationResult.Authorized -> auth.accessToken
+                is DriveAuthorizationResult.NeedsResolution -> {
+                    return@withContext DriveOperationResult.NeedsAuthorization(auth.pendingIntent)
+                }
+                is DriveAuthorizationResult.Failure -> {
+                    return@withContext DriveOperationResult.Failure(auth.message)
                 }
             }
-            DriveOperationResult.Failure(e.message)
-        } catch (e: Exception) {
-            DriveOperationResult.Failure(e.message ?: "Google Drive backup failed")
-        } finally {
-            snapshotFile.delete()
+
+            val snapshotFile = File(context.cacheDir, BACKUP_SNAPSHOT_FILE_NAME)
+            try {
+                val snapshotResult = databaseBackupManager.createSnapshotFile(snapshotFile)
+                val fileToUpload = snapshotResult.getOrElse { error ->
+                    return@withContext DriveOperationResult.Failure(
+                        error.message ?: "Failed to prepare database backup"
+                    )
+                }
+
+                val uploaded = executeWithTokenRetry(token, allowRetry = providedToken == null) { activeToken ->
+                    ensureConnectedMetadata(activeToken)
+                    driveClient.uploadBackup(activeToken, fileToUpload)
+                }
+
+                val lastBackupIso = uploaded.modifiedTime ?: java.time.Instant.now().toString()
+                prefs.edit()
+                    .putBoolean(KEY_IS_CONNECTED, true)
+                    .putString(KEY_LAST_BACKUP_ISO, lastBackupIso)
+                    .apply()
+                _accountState.value = readAccountState()
+                BackupSchedulePreferences.clearStatusWarning(context)
+
+                DriveOperationResult.Success(uploaded)
+            } catch (e: DriveApiException) {
+                if (e.statusCode == 401) {
+                    clearCachedToken(token)
+                    val reauth = authorizeDrive()
+                    if (reauth is DriveAuthorizationResult.NeedsResolution) {
+                        return@withContext DriveOperationResult.NeedsAuthorization(reauth.pendingIntent)
+                    }
+                }
+                DriveOperationResult.Failure(e.message)
+            } catch (e: Exception) {
+                DriveOperationResult.Failure(e.message ?: "Google Drive backup failed")
+            } finally {
+                snapshotFile.delete()
+            }
         }
     }
 
@@ -363,6 +376,7 @@ class GoogleAccountManager(
     }
 
     companion object {
+        private val backupMutex = Mutex()
         private const val PREFS_NAME = "google_account_prefs"
         private const val KEY_IS_CONNECTED = "is_drive_connected"
         private const val KEY_LINKED_EMAIL = "linked_google_email"

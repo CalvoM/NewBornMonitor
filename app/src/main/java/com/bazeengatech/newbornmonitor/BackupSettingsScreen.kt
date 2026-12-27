@@ -1,0 +1,616 @@
+package com.bazeengatech.newbornmonitor
+
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
+import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
+import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
+import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@Serializable
+data class BackupSettingsScreenRoute(val babyID: Int = 0)
+
+@Composable
+fun BackupSettingsScreen(
+    modifier: Modifier = Modifier,
+    currentBabyId: Int = 0,
+    navigateBack: () -> Unit = {},
+    onRestoreResolved: (Int?) -> Unit = {},
+    viewModel: BackupSettingsViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val backupState by viewModel.backupState.collectAsState()
+    val googleDriveState by viewModel.googleDriveState.collectAsState()
+    val backupScheduleState by viewModel.backupScheduleState.collectAsState()
+    val isCloudBusy by viewModel.isCloudBusy.collectAsState()
+    val driveAuthRequest by viewModel.driveAuthRequest.collectAsState()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshBackupStatus()
+    }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        uri?.let { viewModel.backupDatabase(it) }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            viewModel.restoreDatabase(it, currentBabyId) { resolvedId ->
+                if (resolvedId != currentBabyId) {
+                    onRestoreResolved(resolvedId)
+                }
+            }
+        }
+    }
+
+    val backupSuccessMsg = stringResource(R.string.backup_success)
+    val restoreSuccessMsg = stringResource(R.string.restore_success)
+    val backupErrorMsg = stringResource(R.string.backup_error)
+    val googleConnectSuccessMsg = stringResource(R.string.google_connect_success)
+    val googleConnectSuccessEmailMsg = stringResource(R.string.google_connect_success_with_email)
+    val googleBackupSuccessMsg = stringResource(R.string.google_backup_success)
+    val googleRestoreSuccessMsg = stringResource(R.string.google_restore_success)
+    val googleBackupErrorMsg = stringResource(R.string.google_backup_error)
+    val googleAuthCancelledMsg = stringResource(R.string.google_auth_cancelled)
+
+    val driveAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK || result.data != null) {
+            viewModel.onDriveAuthorizationResult(
+                resultCode = result.resultCode,
+                resultIntent = result.data,
+                cancelledMessage = googleAuthCancelledMsg
+            )
+        } else {
+            viewModel.onDriveAuthorizationCancelled(googleAuthCancelledMsg)
+        }
+    }
+
+    LaunchedEffect(driveAuthRequest) {
+        driveAuthRequest?.let { pendingIntent ->
+            viewModel.consumeDriveAuthRequest()
+            driveAuthLauncher.launch(
+                IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+            )
+        }
+    }
+
+    LaunchedEffect(backupState) {
+        when (val state = backupState) {
+            is BackupState.Success -> {
+                snackbarHostState.showSnackbar(backupSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.RestoreSuccess -> {
+                snackbarHostState.showSnackbar(restoreSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleConnected -> {
+                val msg = if (!state.email.isNullOrBlank()) {
+                    String.format(googleConnectSuccessEmailMsg, state.email)
+                } else {
+                    googleConnectSuccessMsg
+                }
+                snackbarHostState.showSnackbar(msg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleBackupSuccess -> {
+                snackbarHostState.showSnackbar(googleBackupSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleRestoreSuccess -> {
+                snackbarHostState.showSnackbar(googleRestoreSuccessMsg)
+                viewModel.resetBackupState()
+            }
+            is BackupState.GoogleError -> {
+                snackbarHostState.showSnackbar(String.format(googleBackupErrorMsg, state.message))
+                viewModel.resetBackupState()
+            }
+            is BackupState.Error -> {
+                snackbarHostState.showSnackbar(String.format(backupErrorMsg, state.message))
+                viewModel.resetBackupState()
+            }
+            BackupState.Idle -> {}
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            NurseryTopAppBar(
+                title = stringResource(R.string.backup_settings_title),
+                onNavigateBack = navigateBack
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        BackupSettingsContent(
+            modifier = Modifier.padding(innerPadding),
+            googleDriveState = googleDriveState,
+            backupScheduleState = backupScheduleState,
+            isCloudBusy = isCloudBusy,
+            onLocalBackup = {
+                val fileName = "newborn_backup_${LocalDate.now()}.db"
+                backupLauncher.launch(fileName)
+            },
+            onLocalRestore = {
+                restoreLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+            },
+            onConnectGoogleDrive = { viewModel.connectGoogleDrive() },
+            onDisconnectGoogleDrive = { viewModel.disconnectGoogleDrive() },
+            onBackupToGoogle = { viewModel.backupToGoogleDrive() },
+            onRestoreFromGoogle = {
+                viewModel.restoreFromGoogleDrive(currentBabyId) { resolvedId ->
+                    if (resolvedId != currentBabyId) {
+                        onRestoreResolved(resolvedId)
+                    }
+                }
+            },
+            onSetAutoBackupFrequency = { viewModel.setAutoBackupFrequency(it) },
+            onSetAutoBackupWifiOnly = { viewModel.setAutoBackupWifiOnly(it) }
+        )
+    }
+}
+
+@Composable
+fun BackupSettingsContent(
+    modifier: Modifier = Modifier,
+    googleDriveState: GoogleDriveAccountState = GoogleDriveAccountState(),
+    backupScheduleState: BackupScheduleState = BackupScheduleState(),
+    isCloudBusy: Boolean = false,
+    onLocalBackup: () -> Unit = {},
+    onLocalRestore: () -> Unit = {},
+    onConnectGoogleDrive: () -> Unit = {},
+    onDisconnectGoogleDrive: () -> Unit = {},
+    onBackupToGoogle: () -> Unit = {},
+    onRestoreFromGoogle: () -> Unit = {},
+    onSetAutoBackupFrequency: (BackupFrequency) -> Unit = {},
+    onSetAutoBackupWifiOnly: (Boolean) -> Unit = {}
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.backup_settings_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        // Local Phone Storage Backup & Restore
+        NurseryCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_data_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.home_data_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onLocalBackup,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Save,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.backup_database))
+                    }
+
+                    OutlinedButton(
+                        onClick = onLocalRestore,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.restore_database))
+                    }
+                }
+            }
+        }
+
+        // Google Drive Cloud Backup & Automatic Schedule
+        NurseryCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.google_account_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.google_account_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (!googleDriveState.isConnected) {
+                    OutlinedButton(
+                        onClick = onConnectGoogleDrive,
+                        enabled = !isCloudBusy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        if (isCloudBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.link_google_account))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (!googleDriveState.email.isNullOrBlank()) {
+                                        stringResource(
+                                            R.string.google_account_linked,
+                                            googleDriveState.email
+                                        )
+                                    } else {
+                                        stringResource(R.string.google_account_linked_generic)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val formattedLastBackup =
+                                    remember(googleDriveState.lastBackupTimeIso) {
+                                        googleDriveState.lastBackupTimeIso?.let { iso ->
+                                            runCatching {
+                                                val localDateTime = Instant.parse(iso)
+                                                    .atZone(ZoneId.systemDefault())
+                                                    .toLocalDateTime()
+                                                formatDateTime(localDateTime)
+                                            }.getOrNull()
+                                        }
+                                    }
+                                if (formattedLastBackup != null) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.google_drive_last_backup,
+                                            formattedLastBackup
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = onDisconnectGoogleDrive,
+                                enabled = !isCloudBusy
+                            ) {
+                                Text(stringResource(R.string.unlink_google_account))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onBackupToGoogle,
+                                enabled = !isCloudBusy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                if (isCloudBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudUpload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.backup_to_google),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onRestoreFromGoogle,
+                                enabled = !isCloudBusy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.restore_from_google),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+
+                        AutoBackupScheduleControls(
+                            state = backupScheduleState,
+                            enabled = !isCloudBusy,
+                            onFrequencySelected = onSetAutoBackupFrequency,
+                            onWifiOnlyChanged = onSetAutoBackupWifiOnly
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AutoBackupScheduleControls(
+    state: BackupScheduleState,
+    enabled: Boolean,
+    onFrequencySelected: (BackupFrequency) -> Unit,
+    onWifiOnlyChanged: (Boolean) -> Unit
+) {
+    val options = listOf(
+        BackupFrequency.OFF to stringResource(R.string.auto_backup_off),
+        BackupFrequency.ONCE_DAILY to stringResource(R.string.auto_backup_daily),
+        BackupFrequency.TWICE_DAILY to stringResource(R.string.auto_backup_twice_daily)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.auto_backup_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (frequency, label) ->
+                SegmentedButton(
+                    selected = state.frequency == frequency,
+                    onClick = { onFrequencySelected(frequency) },
+                    enabled = enabled,
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = options.size
+                    ),
+                    label = {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+            }
+        }
+
+        if (state.frequency != BackupFrequency.OFF) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.auto_backup_wifi_only),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Switch(
+                    checked = state.wifiOnly,
+                    onCheckedChange = onWifiOnlyChanged,
+                    enabled = enabled
+                )
+            }
+        }
+
+        val hintRes = when (state.frequency) {
+            BackupFrequency.OFF -> R.string.auto_backup_hint_off
+            BackupFrequency.ONCE_DAILY -> if (state.wifiOnly) {
+                R.string.auto_backup_hint_daily_wifi
+            } else {
+                R.string.auto_backup_hint_daily_any
+            }
+            BackupFrequency.TWICE_DAILY -> if (state.wifiOnly) {
+                R.string.auto_backup_hint_twice_wifi
+            } else {
+                R.string.auto_backup_hint_twice_any
+            }
+        }
+        Text(
+            text = stringResource(hintRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        when (state.lastAutoBackupStatus) {
+            AutoBackupStatus.NEEDS_REAUTH -> {
+                Text(
+                    text = stringResource(R.string.auto_backup_needs_reauth),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            AutoBackupStatus.FAILED -> {
+                val errorText = state.lastAutoBackupError.orEmpty().ifBlank { "Unknown error" }
+                Text(
+                    text = stringResource(R.string.auto_backup_last_failed, errorText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            AutoBackupStatus.NONE, AutoBackupStatus.SUCCESS -> Unit
+        }
+    }
+}
+
+@Preview(name = "Backup & Cloud (Day)", showSystemUi = true)
+@Composable
+private fun BackupSettingsLightPreview() {
+    NewbornMonitorTheme(darkTheme = false) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+            BackupSettingsContent(
+                modifier = Modifier.padding(padding),
+                googleDriveState = GoogleDriveAccountState(
+                    isConnected = true,
+                    email = "mama@gmail.com",
+                    lastBackupTimeIso = "2026-12-27T19:00:00Z"
+                ),
+                backupScheduleState = BackupScheduleState(
+                    frequency = BackupFrequency.ONCE_DAILY,
+                    wifiOnly = true
+                )
+            )
+        }
+    }
+}
+
+@Preview(name = "Backup & Cloud (3 AM Night)", showSystemUi = true)
+@Composable
+private fun BackupSettingsDarkPreview() {
+    NewbornMonitorTheme(darkTheme = true) {
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+            BackupSettingsContent(
+                modifier = Modifier.padding(padding),
+                googleDriveState = GoogleDriveAccountState(
+                    isConnected = true,
+                    email = "mama@gmail.com"
+                ),
+                backupScheduleState = BackupScheduleState(
+                    frequency = BackupFrequency.TWICE_DAILY,
+                    wifiOnly = false,
+                    lastAutoBackupStatus = AutoBackupStatus.NEEDS_REAUTH
+                )
+            )
+        }
+    }
+}

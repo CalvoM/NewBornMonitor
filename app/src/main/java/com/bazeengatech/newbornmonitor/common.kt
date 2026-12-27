@@ -9,6 +9,9 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -146,6 +149,9 @@ abstract class NewBornDatabase : RoomDatabase() {
         @Volatile
         private var Instance: NewBornDatabase? = null
 
+        private val _dbGeneration = MutableStateFlow(0)
+        val dbGeneration: StateFlow<Int> = _dbGeneration.asStateFlow()
+
         fun getDB(context: Context): NewBornDatabase {
             return Instance ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -163,6 +169,7 @@ abstract class NewBornDatabase : RoomDatabase() {
             synchronized(this) {
                 Instance?.close()
                 Instance = null
+                _dbGeneration.value += 1
             }
         }
     }
