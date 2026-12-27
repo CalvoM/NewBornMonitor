@@ -4,12 +4,15 @@ import android.annotation.SuppressLint
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,11 +38,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
 import java.time.Duration
 
@@ -50,6 +53,7 @@ object SleepingScreenOptions: ScreenOptions{
     override val appBarTitle: Int
         get() = R.string.sleeping_screen_title
 }
+
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable
 fun SleepingScreen(
@@ -85,6 +89,7 @@ fun SleepingScreen(
         }
     }
 }
+
 @RequiresApi(Build.VERSION_CODES.S)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -94,35 +99,36 @@ fun SleepingScreenComponents(
 ){
     val records by viewModel.groupedRecords.collectAsState()
     if (records.isEmpty() == true){
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ){
-        Image(
-            modifier = Modifier
-                .size(300.dp),
-            painter= painterResource(R.drawable.baby_sleeping_icon),
-            contentDescription = null,
-        )
-        Text(
-            text = "No sleep records yet!",
-            style = MaterialTheme.typography.titleLarge,
-            fontSize = 36.sp
-        )
-        Text(
-            text = "Tap the + button to record your baby's sleep time.",
-            style = MaterialTheme.typography.bodyLargeEmphasized,
-            textAlign = TextAlign.Center,
-            fontSize = 24.sp
-        )
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ){
+            Image(
+                modifier = Modifier
+                    .size(240.dp),
+                painter= painterResource(R.drawable.baby_sleeping_icon),
+                contentDescription = null,
+            )
+            Text(
+                text = "No sleep records yet",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Tap the + button to record your baby's sleep time.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     } else {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceEvenly
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             records.forEach { (date, records) ->
                 val totalMillis = records.sumOf{Duration.between(it.startTime, it.stopTime).toMillis()}
@@ -130,10 +136,9 @@ fun SleepingScreenComponents(
                     Text(
                         text = "$date (Total: ${totalMillis.formatDuration()})",
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        textAlign = TextAlign.Left,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.tertiary
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
                 items(records) { record ->
@@ -143,10 +148,12 @@ fun SleepingScreenComponents(
         }
     }
 }
+
 @SuppressLint("DefaultLocale")
 @Composable
 fun SleepRecordCard(record: SleepingRecord) {
-    var timeText: String = ""
+    var timeText = ""
+    val timeRangeText = "${formatDateTime(record.startTime)} - ${formatDateTime(record.stopTime)}"
     val duration = Duration.between(record.startTime, record.stopTime)
     val hours = duration.toHours()
     val minutes = duration.toMinutes() % 60
@@ -158,42 +165,60 @@ fun SleepRecordCard(record: SleepingRecord) {
     if(minutes > 0){
         timeText+="${minutes}m "
     }
-    if(seconds > 0){
+    if(seconds > 0 || (hours == 0L && minutes == 0L)){
         timeText+="${seconds}s"
     }
 
     Card(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiary
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 8.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier
-                .padding(8.dp)
+                .padding(16.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Sleep Duration",
-                    style = MaterialTheme.typography.titleMedium
+                    text = "😴 Sleep Session",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = timeText,
+                    text = timeRangeText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Duration: $timeText",
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
-            Icon(
-                imageVector = Icons.Default.Hotel,
-                contentDescription = "Sleep",
-                tint = MaterialTheme.colorScheme.tertiaryContainer,
-                modifier = Modifier.size(40.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Hotel,
+                    contentDescription = "Sleep",
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
