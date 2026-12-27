@@ -36,4 +36,6 @@ interface BreastFeedingRecordDao{
     suspend fun update(record: BreastFeedingRecord)
     @Delete
     suspend fun delete(record: BreastFeedingRecord)
+    @Query("DELETE FROM newborn_breastfeeding_records WHERE babyId = :babyId")
+    suspend fun deleteByBabyId(babyId: Int)
 }

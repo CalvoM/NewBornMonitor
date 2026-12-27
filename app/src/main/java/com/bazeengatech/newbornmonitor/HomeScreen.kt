@@ -2,7 +2,9 @@ package com.bazeengatech.newbornmonitor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -24,10 +27,12 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +42,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,11 +59,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.BabyAvatar
+import com.bazeengatech.newbornmonitor.ui.components.BabyChipRow
+import com.bazeengatech.newbornmonitor.ui.components.BabySwitcherBottomSheet
 import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
-import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
 import com.bazeengatech.newbornmonitor.ui.components.SideBadge
 import com.bazeengatech.newbornmonitor.ui.theme.LocalNurseryColors
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
@@ -71,21 +83,36 @@ object HomeScreenOptions : ScreenOptions {
         get() = R.string.home_title
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    baby: Baby,
+    requestedBabyId: Int = 0,
     isDarkTheme: Boolean = false,
     onToggleNightMode: () -> Unit = {},
-    onRecordFeeding: () -> Unit,
-    onRecordSleeping: () -> Unit,
-    onCaptureMilestone: () -> Unit,
-    onViewTimeline: () -> Unit = {},
+    onSwitchBaby: (Int) -> Unit = {},
+    onAllBabiesDeleted: () -> Unit = {},
+    onRecordFeeding: (Baby) -> Unit,
+    onRecordSleeping: (Baby) -> Unit,
+    onCaptureMilestone: (Baby) -> Unit,
+    onViewTimeline: (Baby) -> Unit = {},
     viewModel: HomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val backupState by viewModel.backupState.collectAsState()
     val summary by viewModel.summary.collectAsState()
+    val allBabies by viewModel.allBabies.collectAsState()
+    val activeBaby by viewModel.activeBaby.collectAsState()
+    var showSwitcherSheet by remember { mutableStateOf(false) }
+
+    val baby = activeBaby ?: return
+
+    // If the requested ID disappeared (e.g., after DB restore), bounce cleanly to the valid child
+    LaunchedEffect(baby.id, requestedBabyId) {
+        if (requestedBabyId > 0 && baby.id != requestedBabyId) {
+            onSwitchBaby(baby.id)
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -96,12 +123,21 @@ fun HomeScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.restoreDatabase(it) }
+        uri?.let {
+            viewModel.restoreDatabase(it) { resolvedId ->
+                if (resolvedId != null && resolvedId != requestedBabyId) {
+                    onSwitchBaby(resolvedId)
+                } else if (resolvedId == null) {
+                    onAllBabiesDeleted()
+                }
+            }
+        }
     }
 
     val backupSuccessMsg = stringResource(R.string.backup_success)
     val restoreSuccessMsg = stringResource(R.string.restore_success)
     val backupErrorMsg = stringResource(R.string.backup_error)
+    val duplicateTemplate = stringResource(R.string.duplicate_baby_name_error)
 
     LaunchedEffect(backupState) {
         when (val state = backupState) {
@@ -125,8 +161,33 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            NurseryTopAppBar(
-                title = stringResource(R.string.home_nursery_title, baby.name),
+            TopAppBar(
+                title = {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { showSwitcherSheet = true }
+                            .padding(end = 10.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BabyAvatar(baby = baby, size = 34.dp)
+                        Text(
+                            text = stringResource(R.string.home_nursery_title, baby.name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.switch_child_cd),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = onToggleNightMode) {
                         Icon(
@@ -141,18 +202,30 @@ fun HomeScreen(
                             }
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         HomeScreenContent(
             modifier = modifier.padding(innerPadding),
+            babies = allBabies,
+            activeBaby = baby,
             summary = summary,
-            onRecordFeeding = onRecordFeeding,
-            onRecordSleeping = onRecordSleeping,
-            onCaptureMilestone = onCaptureMilestone,
-            onViewTimeline = onViewTimeline,
+            onSelectBaby = { selected ->
+                if (selected.id != baby.id) {
+                    onSwitchBaby(selected.id)
+                }
+            },
+            onOpenSwitcher = { showSwitcherSheet = true },
+            onRecordFeeding = { onRecordFeeding(baby) },
+            onRecordSleeping = { onRecordSleeping(baby) },
+            onCaptureMilestone = { onCaptureMilestone(baby) },
+            onViewTimeline = { onViewTimeline(baby) },
             onBackup = {
                 val fileName = "newborn_backup_${LocalDate.now()}.db"
                 backupLauncher.launch(fileName)
@@ -162,12 +235,59 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showSwitcherSheet) {
+        BabySwitcherBottomSheet(
+            babies = allBabies,
+            activeBabyId = baby.id,
+            onDismiss = { showSwitcherSheet = false },
+            onSelectBaby = { selected ->
+                showSwitcherSheet = false
+                if (selected.id != baby.id) {
+                    onSwitchBaby(selected.id)
+                }
+            },
+            onAddBaby = { name, onError, onSuccess ->
+                viewModel.addBaby(
+                    name = name,
+                    onDuplicate = { onError(String.format(duplicateTemplate, name)) },
+                    onCreated = { newId ->
+                        onSuccess()
+                        showSwitcherSheet = false
+                        onSwitchBaby(newId)
+                    }
+                )
+            },
+            onRenameBaby = { target, newName, onError, onSuccess ->
+                viewModel.renameBaby(
+                    baby = target,
+                    newName = newName,
+                    onDuplicate = { onError(String.format(duplicateTemplate, newName)) },
+                    onRenamed = onSuccess
+                )
+            },
+            onDeleteBaby = { target ->
+                showSwitcherSheet = false
+                viewModel.deleteBaby(target) { nextId ->
+                    if (nextId == null) {
+                        onAllBabiesDeleted()
+                    } else if (nextId != requestedBabyId) {
+                        onSwitchBaby(nextId)
+                    }
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun HomeScreenContent(
     modifier: Modifier = Modifier,
+    babies: List<Baby> = emptyList(),
+    activeBaby: Baby = Baby(1, "Maya"),
     summary: HomeSummary,
+    onSelectBaby: (Baby) -> Unit = {},
+    onOpenSwitcher: () -> Unit = {},
     onRecordFeeding: () -> Unit,
     onRecordSleeping: () -> Unit,
     onCaptureMilestone: () -> Unit,
@@ -202,6 +322,16 @@ fun HomeScreenContent(
                 text = stringResource(R.string.home_encouragement),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // One-tap Sibling Switcher Chips (shown automatically when 2+ children exist)
+        if (babies.size > 1) {
+            BabyChipRow(
+                babies = babies,
+                activeBabyId = activeBaby.id,
+                onSelectBaby = onSelectBaby,
+                onAddClick = onOpenSwitcher
             )
         }
 
@@ -252,7 +382,7 @@ fun HomeScreenContent(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(
+            border = BorderStroke(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             )
@@ -571,9 +701,11 @@ private fun SquareActionCard(
     }
 }
 
-@Preview(name = "Home (Day Nursery)", showSystemUi = true)
+@Preview(name = "Home Multi-Child (Day)", showSystemUi = true)
 @Composable
-private fun HomeScreenLightPreview() {
+private fun HomeScreenMultiChildLightPreview() {
+    val maya = Baby(1, "Maya")
+    val noah = Baby(2, "Noah")
     val sampleSummary = HomeSummary(
         lastFeedTime = LocalDateTime.now().minusMinutes(95),
         lastFeedSide = BreastSide.LEFT,
@@ -581,20 +713,11 @@ private fun HomeScreenLightPreview() {
         sleepTodayDuration = Duration.ofMinutes(225)
     )
     NewbornMonitorTheme(darkTheme = false) {
-        Scaffold(
-            topBar = {
-                NurseryTopAppBar(
-                    title = "Maya's Nursery",
-                    actions = {
-                        IconButton(onClick = {}) {
-                            Icon(Icons.Default.DarkMode, contentDescription = "Switch to 3 AM night mode")
-                        }
-                    }
-                )
-            }
-        ) { padding ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
             HomeScreenContent(
                 modifier = Modifier.padding(padding),
+                babies = listOf(maya, noah),
+                activeBaby = maya,
                 summary = sampleSummary,
                 onRecordFeeding = {},
                 onRecordSleeping = {},
@@ -604,34 +727,23 @@ private fun HomeScreenLightPreview() {
     }
 }
 
-@Preview(name = "Home (3 AM Night)", showSystemUi = true)
+@Preview(name = "Home Multi-Child (3 AM Night)", showSystemUi = true)
 @Composable
-private fun HomeScreenDarkPreview() {
+private fun HomeScreenMultiChildDarkPreview() {
+    val maya = Baby(1, "Maya")
+    val noah = Baby(2, "Noah")
     val sampleSummary = HomeSummary(
-        lastFeedTime = LocalDateTime.now().minusMinutes(95),
+        lastFeedTime = LocalDateTime.now().minusMinutes(50),
         lastFeedSide = BreastSide.RIGHT,
         feedsToday = 5,
         sleepTodayDuration = Duration.ofMinutes(310)
     )
     NewbornMonitorTheme(darkTheme = true) {
-        Scaffold(
-            topBar = {
-                NurseryTopAppBar(
-                    title = "Maya's Nursery",
-                    actions = {
-                        IconButton(onClick = {}) {
-                            Icon(
-                                Icons.Default.LightMode,
-                                contentDescription = "Switch to day mode",
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                    }
-                )
-            }
-        ) { padding ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
             HomeScreenContent(
                 modifier = Modifier.padding(padding),
+                babies = listOf(maya, noah),
+                activeBaby = noah,
                 summary = sampleSummary,
                 onRecordFeeding = {},
                 onRecordSleeping = {},

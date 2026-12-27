@@ -98,6 +98,24 @@
     <string name="timeline_filter_sleep">Sleep</string>
     <string name="timeline_filter_milestones">Milestones</string>
 
+    <!-- Multi-child Switcher & Management -->
+    <string name="switch_child_cd">Switch child</string>
+    <string name="switcher_sheet_title">Your Children</string>
+    <string name="switcher_sheet_subtitle">Tap a child to switch logs, or add another little one.</string>
+    <string name="add_child_button">Add another child</string>
+    <string name="add_child_title">Add Child</string>
+    <string name="rename_child_title">Rename Child</string>
+    <string name="rename_child_cd">Rename %s</string>
+    <string name="delete_child_cd">Remove %s</string>
+    <string name="delete_child_title">Remove %s?</string>
+    <string name="delete_child_message">This removes %s and all of their logged feeds, sleep sessions, and milestones from this device.</string>
+    <string name="delete_confirm">Remove</string>
+    <string name="save_changes">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="duplicate_baby_name_error">You already have a child named %s.</string>
+    <string name="timer_running_other_child">Timer is running for %s. Stop or finish that session before logging here.</string>
+    <string name="active_child_chip_add">Add</string>
+
     <!-- Service Notifications -->
     <string name="timer_notification_title">Newborn Monitor Timer</string>
     <string name="timer_notification_text">Timer active</string>

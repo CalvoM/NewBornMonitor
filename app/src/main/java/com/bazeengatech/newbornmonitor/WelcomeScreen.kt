@@ -33,6 +33,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,17 +64,28 @@ object WelcomeScreenOptions : ScreenOptions {
 fun WelcomeScreen(
     modifier: Modifier = Modifier,
     viewModel: WelcomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory),
-    onContinue: () -> Unit
+    onContinue: (newBabyId: Int) -> Unit
 ) {
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val duplicateTemplate = stringResource(R.string.duplicate_baby_name_error)
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         WelcomeScreenContent(
             modifier = modifier.padding(innerPadding),
+            errorMessage = errorMessage,
+            onInputChanged = { errorMessage = null },
             onSaveBaby = { name ->
-                viewModel.addBaby(Baby(name = name.trim()))
-                onContinue()
+                val trimmed = name.trim()
+                viewModel.addBaby(trimmed) { insertedId ->
+                    if (insertedId != null) {
+                        onContinue(insertedId)
+                    } else {
+                        errorMessage = String.format(duplicateTemplate, trimmed)
+                    }
+                }
             }
         )
     }
@@ -79,6 +94,8 @@ fun WelcomeScreen(
 @Composable
 fun WelcomeScreenContent(
     modifier: Modifier = Modifier,
+    errorMessage: String? = null,
+    onInputChanged: () -> Unit = {},
     onSaveBaby: (String) -> Unit
 ) {
     val babyName = rememberTextFieldState("")
@@ -137,6 +154,8 @@ fun WelcomeScreenContent(
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.baby_name_label)) },
             placeholder = { Text(stringResource(R.string.baby_name_placeholder)) },
+            isError = errorMessage != null,
+            supportingText = errorMessage?.let { msg -> { Text(msg) } },
             shape = MaterialTheme.shapes.medium,
             leadingIcon = {
                 Icon(
@@ -165,7 +184,10 @@ fun WelcomeScreenContent(
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { onSaveBaby(babyName.text.toString()) },
+            onClick = {
+                onInputChanged()
+                onSaveBaby(babyName.text.toString())
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),

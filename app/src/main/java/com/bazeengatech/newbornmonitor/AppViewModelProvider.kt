@@ -18,7 +18,8 @@ object AppViewModelProvider {
                 this.createSavedStateHandle(),
                 container.babyRepository,
                 container.breastFeedingRecordRepository,
-                container.sleepingRecordRepository
+                container.sleepingRecordRepository,
+                container.milestoneRecordRepository
             )
         }
         initializer {

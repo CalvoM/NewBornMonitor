@@ -39,6 +39,12 @@ class StopWatchService : Service() {
     private val _isPaused = MutableStateFlow(true)
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
 
+    private val _activeBabyId = MutableStateFlow<Int?>(null)
+    val activeBabyId: StateFlow<Int?> = _activeBabyId.asStateFlow()
+
+    private val _activeBabyName = MutableStateFlow<String?>(null)
+    val activeBabyName: StateFlow<String?> = _activeBabyName.asStateFlow()
+
     inner class StopWatchBinder : Binder() {
         fun getService(): StopWatchService = this@StopWatchService
     }
@@ -47,16 +53,34 @@ class StopWatchService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startTimer(intent.getStringExtra(EXTRA_SESSION_LABEL))
+            ACTION_START -> {
+                val babyId = intent.getIntExtra(EXTRA_BABY_ID, -1).takeIf { it > 0 }
+                val babyName = intent.getStringExtra(EXTRA_BABY_NAME)
+                startTimer(
+                    label = intent.getStringExtra(EXTRA_SESSION_LABEL),
+                    babyId = babyId,
+                    babyName = babyName
+                )
+            }
             ACTION_PAUSE -> pauseTimer()
             ACTION_STOP -> stopAndReset()
         }
         return START_STICKY
     }
 
-    fun startTimer(label: String? = null) {
+    fun startTimer(
+        label: String? = null,
+        babyId: Int? = null,
+        babyName: String? = null
+    ) {
         if (!label.isNullOrBlank()) {
             sessionLabel = label
+        }
+        if (babyId != null && _activeBabyId.value == null) {
+            _activeBabyId.value = babyId
+        }
+        if (!babyName.isNullOrBlank() && _activeBabyName.value == null) {
+            _activeBabyName.value = babyName
         }
         if (_isRunning.value) return
         _isRunning.value = true
@@ -96,6 +120,8 @@ class StopWatchService : Service() {
         _isRunning.value = false
         _isPaused.value = true
         _timerSeconds.value = 0L
+        _activeBabyId.value = null
+        _activeBabyName.value = null
         sessionLabel = null
         timerJob?.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -110,7 +136,9 @@ class StopWatchService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = sessionLabel ?: getString(R.string.timer_notification_title)
+        val baseTitle = sessionLabel ?: getString(R.string.timer_notification_title)
+        val babyName = _activeBabyName.value
+        val title = if (!babyName.isNullOrBlank()) "$babyName • $baseTitle" else baseTitle
         val contentText = _timerSeconds.value.formatTime()
 
         return NotificationCompat.Builder(this, NewBornMonitorApplication.TIMER_CHANNEL_ID)
@@ -144,5 +172,7 @@ class StopWatchService : Service() {
         const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_STOP = "ACTION_STOP"
         const val EXTRA_SESSION_LABEL = "EXTRA_SESSION_LABEL"
+        const val EXTRA_BABY_ID = "EXTRA_BABY_ID"
+        const val EXTRA_BABY_NAME = "EXTRA_BABY_NAME"
     }
 }

@@ -13,7 +13,9 @@ fun NewBornNavHost(
     modifier: Modifier = Modifier,
     navHostController: NavHostController,
     isDarkTheme: Boolean = false,
-    onToggleNightMode: () -> Unit = {}
+    onToggleNightMode: () -> Unit = {},
+    onSwitchBaby: (Int) -> Unit = {},
+    onAllBabiesDeleted: () -> Unit = {}
 ) {
     NavHost(
         navController = navHostController,
@@ -23,36 +25,35 @@ fun NewBornNavHost(
         composable<WelcomeScreenRoute> {
             WelcomeScreen(
                 modifier = modifier,
-                onContinue = {
-                    navHostController.navigate(HomeScreenRoute()) {
-                        popUpTo(WelcomeScreenRoute) { inclusive = true }
-                    }
+                onContinue = { newBabyId ->
+                    onSwitchBaby(newBabyId)
                 }
             )
         }
-        composable<HomeScreenRoute> {
+        composable<HomeScreenRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<HomeScreenRoute>()
             val viewModel: HomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
-            val baby = viewModel.baby
-            baby?.let {
-                HomeScreen(
-                    modifier = modifier,
-                    baby = it,
-                    isDarkTheme = isDarkTheme,
-                    onToggleNightMode = onToggleNightMode,
-                    onRecordFeeding = {
-                        navHostController.navigate(FeedingScreenRoute(baby.id)) {}
-                    },
-                    onRecordSleeping = {
-                        navHostController.navigate(SleepingScreenRoute(baby.id)) {}
-                    },
-                    onCaptureMilestone = {
-                        navHostController.navigate(CaptureMilestoneScreenRoute(baby.id)) {}
-                    },
-                    onViewTimeline = {
-                        navHostController.navigate(TimelineScreenRoute(baby.id)) {}
-                    }
-                )
-            }
+            HomeScreen(
+                modifier = modifier,
+                requestedBabyId = route.babyID,
+                isDarkTheme = isDarkTheme,
+                onToggleNightMode = onToggleNightMode,
+                onSwitchBaby = onSwitchBaby,
+                onAllBabiesDeleted = onAllBabiesDeleted,
+                onRecordFeeding = { baby ->
+                    navHostController.navigate(FeedingScreenRoute(baby.id))
+                },
+                onRecordSleeping = { baby ->
+                    navHostController.navigate(SleepingScreenRoute(baby.id))
+                },
+                onCaptureMilestone = { baby ->
+                    navHostController.navigate(CaptureMilestoneScreenRoute(baby.id))
+                },
+                onViewTimeline = { baby ->
+                    navHostController.navigate(TimelineScreenRoute(baby.id))
+                },
+                viewModel = viewModel
+            )
         }
         composable<FeedingScreenRoute> { backStackEntry ->
             val route = backStackEntry.toRoute<FeedingScreenRoute>()
@@ -85,6 +86,7 @@ fun NewBornNavHost(
         composable<SleepingRecordScreenRoute> { backStackEntry ->
             val route = backStackEntry.toRoute<SleepingRecordScreenRoute>()
             SleepRecordingScreen(
+                modifier = modifier,
                 babyID = route.babyID,
                 navigateBack = { navHostController.popBackStack() }
             )
@@ -92,11 +94,12 @@ fun NewBornNavHost(
         composable<FeedRecordingScreenRoute> { backStackEntry ->
             val route = backStackEntry.toRoute<FeedRecordingScreenRoute>()
             FeedRecordingScreen(
+                modifier = modifier,
                 babyID = route.babyID,
                 navigateBack = { navHostController.popBackStack() }
             )
         }
-        composable<TimelineScreenRoute> {
+        composable<TimelineScreenRoute> { _ ->
             TimelineScreen(
                 modifier = modifier,
                 navigateBack = { navHostController.popBackStack() }

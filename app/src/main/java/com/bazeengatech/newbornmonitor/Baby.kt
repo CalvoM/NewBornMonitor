@@ -15,19 +15,34 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "newborn_babies", indices = [Index(value = ["name"], unique = true)])
 data class Baby(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    @ColumnInfo(name="name") val name: String
+    @ColumnInfo(name = "name") val name: String
 )
 
+fun resolveActiveBaby(babies: List<Baby>, preferredBabyId: Int?): Baby? {
+    if (babies.isEmpty()) return null
+    return babies.firstOrNull { it.id == preferredBabyId } ?: babies.first()
+}
+
+fun hasDuplicateBabyName(babies: List<Baby>, candidateName: String, excludeBabyId: Int? = null): Boolean {
+    val normalized = candidateName.trim()
+    if (normalized.isEmpty()) return false
+    return babies.any { it.id != excludeBabyId && it.name.trim().equals(normalized, ignoreCase = true) }
+}
+
 @Dao
-interface BabyDao{
-    @Query("select * from  newborn_babies")
+interface BabyDao {
+    @Query("SELECT * FROM newborn_babies ORDER BY id ASC")
     fun getAll(): Flow<List<Baby>>
-    @Query("select * from newborn_babies where id = :babyID")
+
+    @Query("SELECT * FROM newborn_babies WHERE id = :babyID")
     suspend fun getByID(babyID: Int): Baby?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun add(baby: Baby)
+    suspend fun add(baby: Baby): Long
+
     @Delete
-    suspend fun delete(baby:Baby)
-    @Update
-    suspend fun update(baby:Baby)
+    suspend fun delete(baby: Baby)
+
+    @Update(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun update(baby: Baby): Int
 }

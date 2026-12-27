@@ -4,29 +4,42 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class WelcomeScreenViewModel(
     private val babyRepository: BabyRepository
-): ViewModel() {
+) : ViewModel() {
     val babiesUIState: StateFlow<BabiesUIState> = babyRepository.getAllBabiesStream()
-        .filterNotNull()
-        .map{ BabiesUIState(it) }
+        .map { BabiesUIState(babies = it, isLoaded = true) }
         .stateIn(
-            scope=viewModelScope,
-            SharingStarted.WhileSubscribed(0),
-            BabiesUIState()
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = BabiesUIState()
         )
 
-    fun addBaby(baby: Baby){
+    fun addBaby(
+        name: String,
+        onResult: (insertedId: Int?) -> Unit
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            onResult(null)
+            return
+        }
         viewModelScope.launch {
-            babyRepository.addBaby(baby)
+            if (hasDuplicateBabyName(babiesUIState.value.babies, trimmed)) {
+                onResult(null)
+                return@launch
+            }
+            val rowId = babyRepository.addBaby(Baby(name = trimmed))
+            onResult(if (rowId > 0L) rowId.toInt() else null)
         }
     }
-
 }
 
-data class BabiesUIState(val babies: List<Baby> = listOf<Baby>())
+data class BabiesUIState(
+    val babies: List<Baby> = emptyList(),
+    val isLoaded: Boolean = false
+)

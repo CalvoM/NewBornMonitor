@@ -7,6 +7,7 @@ interface MilestoneRecordRepository {
     suspend fun insertRecord(record: MilestoneRecord)
     suspend fun updateRecord(record: MilestoneRecord)
     suspend fun deleteRecord(record: MilestoneRecord)
+    suspend fun deleteByBabyId(babyId: Int)
 }
 
 class OfflineMilestoneRecordRepository(
@@ -23,4 +24,7 @@ class OfflineMilestoneRecordRepository(
 
     override suspend fun deleteRecord(record: MilestoneRecord) =
         milestoneRecordDao.delete(record)
+
+    override suspend fun deleteByBabyId(babyId: Int) =
+        milestoneRecordDao.deleteByBabyId(babyId)
 }

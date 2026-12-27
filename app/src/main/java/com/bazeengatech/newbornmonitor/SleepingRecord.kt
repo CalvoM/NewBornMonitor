@@ -43,6 +43,8 @@ interface SleepingRecordDao{
     suspend fun update(record: SleepingRecord)
     @Delete
     suspend fun delete(record: SleepingRecord)
+    @Query("DELETE FROM newborn_sleeping_records WHERE babyId = :babyId")
+    suspend fun deleteByBabyId(babyId: Int)
     @Transaction
     @Query("select * from newborn_babies")
     fun getBabyWithSleepingRecords(): List<BabyWithSleepingRecord>

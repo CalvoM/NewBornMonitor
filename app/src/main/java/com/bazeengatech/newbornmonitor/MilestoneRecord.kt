@@ -35,4 +35,7 @@ interface MilestoneRecordDao {
 
     @Delete
     suspend fun delete(record: MilestoneRecord)
+
+    @Query("DELETE FROM newborn_milestone_records WHERE babyId = :babyId")
+    suspend fun deleteByBabyId(babyId: Int)
 }
