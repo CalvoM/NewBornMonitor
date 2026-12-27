@@ -1,12 +1,17 @@
 package com.bazeengatech.newbornmonitor
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +28,7 @@ class StopWatchService : Service() {
     private val binder = StopWatchBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var timerJob: Job? = null
+    private var sessionLabel: String? = null
 
     private val _timerSeconds = MutableStateFlow(0L)
     val timerSeconds: StateFlow<Long> = _timerSeconds.asStateFlow()
@@ -41,19 +47,27 @@ class StopWatchService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startTimer()
+            ACTION_START -> startTimer(intent.getStringExtra(EXTRA_SESSION_LABEL))
             ACTION_PAUSE -> pauseTimer()
             ACTION_STOP -> stopAndReset()
         }
         return START_STICKY
     }
 
-    fun startTimer() {
+    fun startTimer(label: String? = null) {
+        if (!label.isNullOrBlank()) {
+            sessionLabel = label
+        }
         if (_isRunning.value) return
         _isRunning.value = true
         _isPaused.value = false
 
-        startForeground(NOTIFICATION_ID, buildNotification())
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), fgsType)
 
         timerJob?.cancel()
         timerJob = serviceScope.launch {
@@ -65,19 +79,26 @@ class StopWatchService : Service() {
         }
     }
 
+    fun refreshNotification() {
+        if (_isRunning.value) {
+            updateNotification()
+        }
+    }
+
     fun pauseTimer() {
         _isRunning.value = false
         _isPaused.value = true
         timerJob?.cancel()
-        stopForeground(STOP_FOREGROUND_DETACH)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
     }
 
     fun stopAndReset() {
         _isRunning.value = false
         _isPaused.value = true
         _timerSeconds.value = 0L
+        sessionLabel = null
         timerJob?.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -89,18 +110,26 @@ class StopWatchService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val title = sessionLabel ?: getString(R.string.timer_notification_title)
+        val contentText = _timerSeconds.value.formatTime()
+
         return NotificationCompat.Builder(this, NewBornMonitorApplication.TIMER_CHANNEL_ID)
-            .setContentTitle(getString(R.string.timer_notification_title))
-            .setContentText(getString(R.string.timer_notification_text) + ": " + _timerSeconds.value.formatTime())
-            .setSmallIcon(R.drawable.baby_sleep_timer_icon)
+            .setContentTitle(title)
+            .setContentText(contentText)
+            .setSmallIcon(R.drawable.ic_timer_notification)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
     private fun updateNotification() {
-        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
     }
 
@@ -114,5 +143,6 @@ class StopWatchService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_STOP = "ACTION_STOP"
+        const val EXTRA_SESSION_LABEL = "EXTRA_SESSION_LABEL"
     }
 }
