@@ -5,33 +5,47 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,10 +59,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
+import com.bazeengatech.newbornmonitor.ui.components.NurseryEmptyState
+import com.bazeengatech.newbornmonitor.ui.components.NurserySectionHeader
+import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
+import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.LocalDate
@@ -62,6 +84,7 @@ object CaptureMilestoneScreenOptions : ScreenOptions {
         get() = R.string.capture_milestone_title
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureMilestoneScreen(
     modifier: Modifier = Modifier,
@@ -70,76 +93,108 @@ fun CaptureMilestoneScreen(
     viewModel: CaptureMilestoneScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val groupedMilestones by viewModel.groupedMilestones.collectAsState()
-    var isFormVisible by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
+    var previewImagePath by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            NewBornMonitorAppBar(
-                modifier,
+            NurseryTopAppBar(
                 title = stringResource(CaptureMilestoneScreenOptions.appBarTitle),
-                navigateBack = navigateBack
+                onNavigateBack = navigateBack
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { isFormVisible = !isFormVisible },
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.add_milestone_fab)
+            if (groupedMilestones.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.add_milestone_fab)) },
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                    shape = MaterialTheme.shapes.medium
                 )
             }
         }
     ) { innerPadding ->
-        Column(
+        CaptureMilestoneScreenContent(
+            modifier = modifier.padding(innerPadding),
+            groupedMilestones = groupedMilestones,
+            onAddClick = { showAddSheet = true },
+            onPhotoClick = { path -> previewImagePath = path }
+        )
+    }
+
+    if (showAddSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            AddMilestoneSheetContent(
+                babyId = babyID,
+                onSave = { record ->
+                    viewModel.addMilestone(record)
+                    showAddSheet = false
+                }
+            )
+        }
+    }
+
+    previewImagePath?.let { path ->
+        FullPhotoPreviewDialog(
+            imagePath = path,
+            onDismiss = { previewImagePath = null }
+        )
+    }
+}
+
+@Composable
+fun CaptureMilestoneScreenContent(
+    modifier: Modifier = Modifier,
+    groupedMilestones: Map<LocalDate, List<MilestoneRecord>>,
+    onAddClick: () -> Unit = {},
+    onPhotoClick: (String) -> Unit = {}
+) {
+    if (groupedMilestones.isEmpty()) {
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.Center
         ) {
-            if (isFormVisible) {
-                AddMilestoneForm(
-                    onSave = { record ->
-                        viewModel.addMilestone(record)
-                        isFormVisible = false
-                    },
-                    babyId = babyID
-                )
-            }
-
-            if (groupedMilestones.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_milestones_text),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            NurseryEmptyState(
+                title = stringResource(R.string.no_milestones_text),
+                subtitle = stringResource(R.string.no_milestones_subtitle),
+                icon = Icons.Default.AutoAwesome,
+                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                actionLabel = stringResource(R.string.capture_first_milestone),
+                onAction = onAddClick
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            groupedMilestones.forEach { (date, records) ->
+                item(key = "header_$date") {
+                    NurserySectionHeader(
+                        title = formatRelativeDate(date),
+                        summary = "${records.size}",
+                        accentColor = MaterialTheme.colorScheme.tertiary
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    groupedMilestones.forEach { (date, records) ->
-                        item {
-                            Text(
-                                text = formatDate(date),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                        items(records, key = { it.id }) { record ->
-                            MilestoneCard(record = record)
-                        }
-                    }
+                items(records, key = { it.id }) { record ->
+                    MilestoneCard(
+                        record = record,
+                        onPhotoClick = onPhotoClick
+                    )
                 }
             }
         }
@@ -147,9 +202,9 @@ fun CaptureMilestoneScreen(
 }
 
 @Composable
-fun AddMilestoneForm(
-    onSave: (MilestoneRecord) -> Unit,
-    babyId: Int
+private fun AddMilestoneSheetContent(
+    babyId: Int,
+    onSave: (MilestoneRecord) -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
@@ -165,100 +220,150 @@ fun AddMilestoneForm(
         }
     }
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Capture New Milestone",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+        Text(
+            text = stringResource(R.string.capture_new_milestone),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text(stringResource(R.string.milestone_title_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text(stringResource(R.string.milestone_title_label)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
+        )
 
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                label = { Text(stringResource(R.string.milestone_desc_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 3
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text(stringResource(R.string.milestone_desc_label)) },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            maxLines = 4,
+            shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
+        )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        capturedImagePath?.let { path ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(MaterialTheme.shapes.medium)
             ) {
-                OutlinedButton(
-                    onClick = {
-                        val uri = createTempImageUri(context)
-                        tempPhotoUri = uri
-                        cameraLauncher.launch(uri)
-                    }
+                AsyncImage(
+                    model = path,
+                    contentDescription = stringResource(R.string.photo_preview_cd),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                IconButton(
+                    onClick = { capturedImagePath = null },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
                 ) {
-                    Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.take_photo_button))
-                }
-
-                capturedImagePath?.let { path ->
-                    AsyncImage(
-                        model = path,
-                        contentDescription = "Preview",
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.remove_photo_cd)
                     )
                 }
             }
+        }
 
-            Button(
-                onClick = {
-                    if (title.isNotBlank()) {
-                        val record = MilestoneRecord(
+        OutlinedButton(
+            onClick = {
+                val uri = createTempImageUri(context)
+                tempPhotoUri = uri
+                cameraLauncher.launch(uri)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(
+                    if (capturedImagePath == null) {
+                        R.string.take_photo_button
+                    } else {
+                        R.string.retake_photo_button
+                    }
+                ),
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+
+        Button(
+            onClick = {
+                if (title.isNotBlank()) {
+                    onSave(
+                        MilestoneRecord(
                             babyId = babyId,
                             title = title.trim(),
                             description = description.trim().ifEmpty { null },
                             imagePath = capturedImagePath,
                             recordedAt = LocalDateTime.now()
                         )
-                        onSave(record)
-                    }
-                },
-                enabled = title.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.save_milestone_button))
-            }
+                    )
+                }
+            },
+            enabled = title.isNotBlank(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.tertiary,
+                contentColor = MaterialTheme.colorScheme.onTertiary
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.save_milestone_button),
+                style = MaterialTheme.typography.titleMedium
+            )
         }
     }
 }
 
 @Composable
-fun MilestoneCard(record: MilestoneRecord) {
-    Card(
+fun MilestoneCard(
+    record: MilestoneRecord,
+    onPhotoClick: (String) -> Unit = {}
+) {
+    NurseryCard(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = MaterialTheme.shapes.medium
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!record.imagePath.isNullOrEmpty()) {
@@ -266,33 +371,36 @@ fun MilestoneCard(record: MilestoneRecord) {
                     model = record.imagePath,
                     contentDescription = record.title,
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(72.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { onPhotoClick(record.imagePath) },
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.tertiaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PhotoCamera,
+                        imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = record.title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 record.description?.let { desc ->
                     Spacer(modifier = Modifier.height(4.dp))
@@ -304,9 +412,53 @@ fun MilestoneCard(record: MilestoneRecord) {
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = formatDateTime(record.recordedAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    text = formatClockTime(record.recordedAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullPhotoPreviewDialog(
+    imagePath: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.9f))
+                .clickable(onClick = onDismiss)
+                .padding(20.dp)
+        ) {
+            AsyncImage(
+                model = imagePath,
+                contentDescription = stringResource(R.string.photo_preview_cd),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.Center)
+                    .clip(MaterialTheme.shapes.large),
+                contentScale = ContentScale.Fit
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 24.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.close_photo_preview)
                 )
             }
         }
@@ -324,4 +476,35 @@ private fun createTempImageUri(context: Context): Uri {
         "${context.packageName}.fileprovider",
         file
     )
+}
+
+@Preview(name = "Milestones List (Day)", showSystemUi = true)
+@Composable
+private fun MilestonesLightPreview() {
+    val now = LocalDateTime.now()
+    val sample = listOf(
+        MilestoneRecord(1, 1, "First real smile", "Smiled right after her morning feed!", null, now.minusMinutes(45)),
+        MilestoneRecord(2, 1, "Tummy time champ", "Held her head up for 2 minutes", null, now.minusHours(3))
+    )
+    NewbornMonitorTheme(darkTheme = false) {
+        Scaffold(topBar = { NurseryTopAppBar(title = "Milestones", onNavigateBack = {}) }) { padding ->
+            CaptureMilestoneScreenContent(
+                modifier = Modifier.padding(padding),
+                groupedMilestones = sample.groupBy { it.recordedAt.toLocalDate() }
+            )
+        }
+    }
+}
+
+@Preview(name = "Milestones Empty (3 AM Night)", showSystemUi = true)
+@Composable
+private fun MilestonesEmptyDarkPreview() {
+    NewbornMonitorTheme(darkTheme = true) {
+        Scaffold(topBar = { NurseryTopAppBar(title = "Milestones", onNavigateBack = {}) }) { padding ->
+            CaptureMilestoneScreenContent(
+                modifier = Modifier.padding(padding),
+                groupedMilestones = emptyMap()
+            )
+        }
+    }
 }
