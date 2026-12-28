@@ -42,6 +42,7 @@ class NewBornMonitorApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppDataContainer(this)
+        StopWatchService.hydrateFromPrefs(this)
         createNotificationChannel()
     }
 

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Feeding Widget (3 AM Low-Light Sage) -->
+    <color name="widget_feed_bg">#FF181F1B</color>
+    <color name="widget_feed_border">#FF324039</color>
+    <color name="widget_feed_title">#FFE6E3DC</color>
+    <color name="widget_feed_subtitle">#FFB4C4BA</color>
+    <color name="widget_feed_accent">#FFB1D2BE</color>
+    <color name="widget_feed_on_accent">#FF1B3528</color>
+    <color name="widget_feed_chip_bg">#FF314D3F</color>
+    <color name="widget_feed_chip_text">#FFD2EADC</color>
+    <color name="widget_feed_stop_bg">#FF5C1E1B</color>
+    <color name="widget_feed_stop_text">#FFF2B8B5</color>
+
+    <!-- Sleep Widget (3 AM Low-Light Sky) -->
+    <color name="widget_sleep_bg">#FF171E22</color>
+    <color name="widget_sleep_border">#FF2F3E47</color>
+    <color name="widget_sleep_title">#FFE6E3DC</color>
+    <color name="widget_sleep_subtitle">#FFB2C4CE</color>
+    <color name="widget_sleep_accent">#FFA9CBE0</color>
+    <color name="widget_sleep_on_accent">#FF0E2938</color>
+    <color name="widget_sleep_chip_bg">#FF294354</color>
+    <color name="widget_sleep_chip_text">#FFD5E6F0</color>
+    <color name="widget_sleep_stop_bg">#FF5C1E1B</color>
+    <color name="widget_sleep_stop_text">#FFF2B8B5</color>
+</resources>

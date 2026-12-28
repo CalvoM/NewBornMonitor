@@ -53,6 +53,30 @@
                 android:resource="@xml/diaper_change_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".FeedingTimerWidgetProvider"
+            android:exported="true"
+            android:label="@string/feed_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/feeding_timer_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".SleepingTimerWidgetProvider"
+            android:exported="true"
+            android:label="@string/sleep_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sleeping_timer_widget_info" />
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -37,12 +37,16 @@ data class BabyWithSleepingRecord(
 interface SleepingRecordDao{
     @Query("select * from newborn_sleeping_records where babyId =:babyId order by startTime desc")
     fun getByBabyID(babyId: Int): Flow<List<SleepingRecord>>
+    @Query("select * from newborn_sleeping_records where id =:id limit 1")
+    suspend fun getById(id: Int): SleepingRecord?
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun add(record: SleepingRecord)
+    suspend fun add(record: SleepingRecord): Long
     @Update
     suspend fun update(record: SleepingRecord)
     @Delete
     suspend fun delete(record: SleepingRecord)
+    @Query("DELETE FROM newborn_sleeping_records WHERE id = :id")
+    suspend fun deleteById(id: Int)
     @Query("DELETE FROM newborn_sleeping_records WHERE babyId = :babyId")
     suspend fun deleteByBabyId(babyId: Int)
     @Transaction

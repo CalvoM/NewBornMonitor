@@ -30,12 +30,18 @@ data class BreastFeedingRecord(
 interface BreastFeedingRecordDao{
     @Query("select * from newborn_breastfeeding_records where babyId=:babyId order by startTime desc")
     fun getByBabyID(babyId: Int): Flow<List<BreastFeedingRecord>>
+    @Query("select * from newborn_breastfeeding_records where id=:id limit 1")
+    suspend fun getById(id: Int): BreastFeedingRecord?
+    @Query("select * from newborn_breastfeeding_records where babyId=:babyId order by startTime desc limit 1")
+    suspend fun getLatestForBaby(babyId: Int): BreastFeedingRecord?
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun add(record: BreastFeedingRecord)
+    suspend fun add(record: BreastFeedingRecord): Long
     @Update
     suspend fun update(record: BreastFeedingRecord)
     @Delete
     suspend fun delete(record: BreastFeedingRecord)
+    @Query("DELETE FROM newborn_breastfeeding_records WHERE id = :id")
+    suspend fun deleteById(id: Int)
     @Query("DELETE FROM newborn_breastfeeding_records WHERE babyId = :babyId")
     suspend fun deleteByBabyId(babyId: Int)
 }

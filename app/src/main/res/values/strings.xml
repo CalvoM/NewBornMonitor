@@ -190,7 +190,34 @@
     <string name="timer_running_other_child">Timer is running for %s. Stop or finish that session before logging here.</string>
     <string name="active_child_chip_add">Add</string>
 
-    <!-- Service Notifications -->
+    <!-- Service Notifications & Active Timers -->
     <string name="timer_notification_title">Newborn Monitor Timer</string>
     <string name="timer_notification_text">Timer active</string>
+    <string name="timer_running_label">Running</string>
+    <string name="timer_paused_label">Paused</string>
+    <string name="timer_paused_format">Paused • %s</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_stop_short">Stop</string>
+    <string name="timer_open_active">Open Timer</string>
+    <string name="timer_open_feed">Open Feed</string>
+    <string name="timer_open_sleep">Open Sleep</string>
+    <string name="timer_stop_first">Stop &amp; Save First</string>
+    <string name="timer_other_feed_active">%s is nursing right now</string>
+    <string name="timer_other_sleep_active">%s is sleeping right now</string>
+    <string name="timer_active_subtitle_running">Running • %s • Tap to open</string>
+    <string name="timer_active_subtitle_paused">Paused • %s • Tap to resume</string>
+    <string name="timer_tap_to_open">Tap to open • Pause or stop anytime</string>
+    <string name="timer_conflict_title">Another session is active</string>
+    <string name="feed_widget_label">Nursing Timer</string>
+    <string name="feed_widget_description">Start, pause, resume, or stop a nursing session from your home or lock screen.</string>
+    <string name="feed_widget_title_format">%s • Nursing</string>
+    <string name="feed_widget_active_title">%1$s • %2$s</string>
+    <string name="feed_widget_last_summary">Last: %1$s • %2$s</string>
+    <string name="sleep_widget_label">Sleep Timer</string>
+    <string name="sleep_widget_description">Start, pause, resume, or stop a sleep session from your home or lock screen.</string>
+    <string name="sleep_widget_title_format">%s • Sleep</string>
+    <string name="sleep_widget_active_title">%s • Sleeping</string>
+    <string name="sleep_widget_idle_hint">Tap to start sleep timer</string>
+    <string name="sleep_widget_today_summary">Today: %s</string>
 </resources>
