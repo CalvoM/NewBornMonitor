@@ -47,10 +47,10 @@ class FormattersUnitTest {
 
     @Test
     fun greetingForHour_returnsCalmContextualGreeting() {
-        assertEquals("Quiet night feed? You've got this.", greetingForHour(3))
-        assertEquals("Good morning, Mama.", greetingForHour(8))
-        assertEquals("Good afternoon, Mama.", greetingForHour(14))
-        assertEquals("Good evening, Mama.", greetingForHour(19))
+        assertEquals("Up in the quiet hours? You've got this.", greetingForHour(3))
+        assertEquals("Good morning, parents.", greetingForHour(8))
+        assertEquals("Good afternoon, parents.", greetingForHour(14))
+        assertEquals("Good evening, parents.", greetingForHour(19))
         assertEquals("Winding down for the night.", greetingForHour(22))
     }
 }

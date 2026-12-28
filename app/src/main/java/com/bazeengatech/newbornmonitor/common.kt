@@ -110,10 +110,10 @@ fun formatTimeAgo(dateTime: LocalDateTime, now: LocalDateTime = LocalDateTime.no
 }
 
 fun greetingForHour(hour: Int): String = when (hour) {
-    in 0..4 -> "Quiet night feed? You've got this."
-    in 5..11 -> "Good morning, Mama."
-    in 12..16 -> "Good afternoon, Mama."
-    in 17..20 -> "Good evening, Mama."
+    in 0..4 -> "Up in the quiet hours? You've got this."
+    in 5..11 -> "Good morning, parents."
+    in 12..16 -> "Good afternoon, parents."
+    in 17..20 -> "Good evening, parents."
     else -> "Winding down for the night."
 }
 
