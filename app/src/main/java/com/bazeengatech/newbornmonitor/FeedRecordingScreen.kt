@@ -1,16 +1,10 @@
 package com.bazeengatech.newbornmonitor
 
 import android.Manifest
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.IBinder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
@@ -46,8 +41,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -75,7 +71,6 @@ import com.bazeengatech.newbornmonitor.ui.components.PulsingStatusBadge
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
 import com.bazeengatech.newbornmonitor.ui.theme.TimerDisplayTextStyle
 import kotlinx.serialization.Serializable
-import java.time.LocalDateTime
 
 @Serializable
 data class FeedRecordingScreenRoute(val babyID: Int)
@@ -90,57 +85,33 @@ fun FeedRecordingScreen(
     modifier: Modifier = Modifier,
     babyID: Int,
     navigateBack: () -> Unit = {},
+    onOpenConflictingTimer: (ActiveTimerSnapshot) -> Unit = {},
     feedingViewModel: FeedRecordingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
-    var timerService by remember { mutableStateOf<StopWatchService?>(null) }
-    var isBound by remember { mutableStateOf(false) }
-
-    val connection = remember {
-        object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                val binder = service as StopWatchService.StopWatchBinder
-                timerService = binder.getService()
-                isBound = true
-            }
-
-            override fun onServiceDisconnected(name: ComponentName?) {
-                timerService = null
-                isBound = false
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        val intent = Intent(context, StopWatchService::class.java)
-        context.startService(intent)
-        context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
-        onDispose {
-            if (isBound) {
-                context.unbindService(connection)
-                isBound = false
-            }
-        }
-    }
-
-    val timerValue = timerService?.timerSeconds?.collectAsState()?.value ?: 0L
-    val isTimerRunning = timerService?.isRunning?.collectAsState()?.value ?: false
+    val activeSession by StopWatchService.activeSession.collectAsState()
     val breastFeedingRecords by feedingViewModel.breastFeedingRecords.collectAsState()
-    val lastFeed = remember(breastFeedingRecords) {
-        breastFeedingRecords?.maxByOrNull { it.startTime }
+
+    val isThisSessionActive = activeSession.isMatching(TimerSessionType.FEEDING, babyID)
+    val hasConflictingSession = activeSession.hasActiveSession && !isThisSessionActive
+
+    val lastCompletedFeed = remember(breastFeedingRecords, activeSession.recordId, isThisSessionActive) {
+        breastFeedingRecords
+            ?.filter { !isThisSessionActive || it.id.toLong() != activeSession.recordId }
+            ?.maxByOrNull { it.startTime }
+    }
+
+    var babyName by remember(babyID) { mutableStateOf<String?>(null) }
+    LaunchedEffect(babyID) {
+        babyName = NewBornDatabase.getDB(context).babyDao().getByID(babyID)?.name
     }
 
     var selectedSide by rememberSaveable { mutableStateOf(BreastSide.LEFT) }
     var hasAutoSuggested by rememberSaveable { mutableStateOf(false) }
-    var sessionStarted by rememberSaveable { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            timerService?.refreshNotification()
-        }
-    }
+    ) { }
 
     val requestNotificationPermissionIfNeeded = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -151,10 +122,21 @@ fun FeedRecordingScreen(
         }
     }
 
-    // Pre-select the opposite side of the last logged feed for balanced supply
-    LaunchedEffect(lastFeed) {
-        if (!hasAutoSuggested && lastFeed != null && !sessionStarted && !isTimerRunning) {
-            selectedSide = if (lastFeed.side == BreastSide.LEFT) BreastSide.RIGHT else BreastSide.LEFT
+    // Sync selected side with active session when returning to it
+    LaunchedEffect(isThisSessionActive, activeSession.breastSide) {
+        if (isThisSessionActive && activeSession.breastSide != null) {
+            selectedSide = activeSession.breastSide!!
+        }
+    }
+
+    // Pre-select the opposite side of the last completed feed for balanced supply
+    LaunchedEffect(lastCompletedFeed, isThisSessionActive) {
+        if (!hasAutoSuggested && lastCompletedFeed != null && !isThisSessionActive) {
+            selectedSide = if (lastCompletedFeed.side == BreastSide.LEFT) {
+                BreastSide.RIGHT
+            } else {
+                BreastSide.LEFT
+            }
             hasAutoSuggested = true
         }
     }
@@ -172,49 +154,38 @@ fun FeedRecordingScreen(
     ) { innerPadding ->
         FeedRecordingScreenContent(
             modifier = Modifier.padding(innerPadding),
-            timerValue = timerValue,
-            isTimerRunning = isTimerRunning,
-            hasActiveSession = sessionStarted || timerValue > 0L,
+            timerValue = if (isThisSessionActive) activeSession.elapsedSeconds else 0L,
+            isTimerRunning = isThisSessionActive && activeSession.isRunning,
+            isTimerPaused = isThisSessionActive && activeSession.isPaused,
+            hasActiveSession = isThisSessionActive,
+            conflictingSession = activeSession.takeIf { hasConflictingSession },
             selectedSide = selectedSide,
-            lastFeedSide = lastFeed?.side,
-            onSelectSide = { if (!isTimerRunning) selectedSide = it },
+            lastFeedSide = lastCompletedFeed?.side,
+            onSelectSide = { if (!isThisSessionActive) selectedSide = it },
+            onOpenConflictingTimer = { onOpenConflictingTimer(activeSession) },
+            onStopConflictingTimer = { StopWatchService.stopAndSaveSession(context) },
             onStart = {
-                val now = LocalDateTime.now()
-                val record = BreastFeedingRecord(
+                StopWatchService.startSession(
+                    context = context,
+                    sessionType = TimerSessionType.FEEDING,
                     babyId = babyID,
-                    startTime = now,
-                    stopTime = now,
-                    side = selectedSide
+                    babyName = babyName,
+                    breastSide = selectedSide
                 )
-                feedingViewModel.addRecord(record)
-                sessionStarted = true
-                val sideLabel = if (selectedSide == BreastSide.LEFT) {
-                    context.getString(R.string.side_left_short)
-                } else {
-                    context.getString(R.string.side_right_short)
-                }
-                val startIntent = Intent(context, StopWatchService::class.java).apply {
-                    action = StopWatchService.ACTION_START
-                    putExtra(
-                        StopWatchService.EXTRA_SESSION_LABEL,
-                        context.getString(R.string.nursing_active, sideLabel)
-                    )
-                }
-                ContextCompat.startForegroundService(context, startIntent)
                 requestNotificationPermissionIfNeeded()
             },
-            onStopAndSave = {
-                val record = breastFeedingRecords?.maxByOrNull { it.startTime }
-                if (record != null && (sessionStarted || isTimerRunning || timerValue > 0L)) {
-                    record.stopTime = LocalDateTime.now()
-                    feedingViewModel.updateRecord(record)
+            onTogglePause = {
+                if (activeSession.isRunning) {
+                    StopWatchService.pauseSession(context)
+                } else {
+                    StopWatchService.resumeSession(context)
                 }
-                sessionStarted = false
-                timerService?.stopAndReset()
+            },
+            onStopAndSave = {
+                StopWatchService.stopAndSaveSession(context)
             },
             onReset = {
-                sessionStarted = false
-                timerService?.stopAndReset()
+                StopWatchService.discardSession(context)
             }
         )
     }
@@ -225,21 +196,26 @@ fun FeedRecordingScreenContent(
     modifier: Modifier = Modifier,
     timerValue: Long = 0L,
     isTimerRunning: Boolean = false,
+    isTimerPaused: Boolean = false,
     hasActiveSession: Boolean = false,
+    conflictingSession: ActiveTimerSnapshot? = null,
     selectedSide: BreastSide = BreastSide.LEFT,
     lastFeedSide: BreastSide? = null,
     onSelectSide: (BreastSide) -> Unit = {},
+    onOpenConflictingTimer: () -> Unit = {},
+    onStopConflictingTimer: () -> Unit = {},
     onStart: () -> Unit = {},
+    onTogglePause: () -> Unit = {},
     onStopAndSave: () -> Unit = {},
     onReset: () -> Unit = {}
 ) {
     val sideShort = stringResource(
         if (selectedSide == BreastSide.LEFT) R.string.side_left_short else R.string.side_right_short
     )
-    val statusText = if (isTimerRunning) {
-        stringResource(R.string.nursing_active, sideShort)
-    } else {
-        stringResource(R.string.nursing_ready)
+    val statusText = when {
+        isTimerRunning -> stringResource(R.string.nursing_active, sideShort)
+        isTimerPaused -> stringResource(R.string.timer_paused_format, sideShort)
+        else -> stringResource(R.string.nursing_ready)
     }
     val activeAccent = if (selectedSide == BreastSide.LEFT) {
         MaterialTheme.colorScheme.primary
@@ -263,6 +239,14 @@ fun FeedRecordingScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
         ) {
+            conflictingSession?.let { other ->
+                TimerConflictCard(
+                    session = other,
+                    onOpen = onOpenConflictingTimer,
+                    onStopFirst = onStopConflictingTimer
+                )
+            }
+
             PulsingStatusBadge(
                 text = statusText,
                 isActive = isTimerRunning,
@@ -293,7 +277,7 @@ fun FeedRecordingScreenContent(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            if (isTimerRunning) {
+            if (hasActiveSession) {
                 Text(
                     text = stringResource(R.string.timer_running_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -320,7 +304,7 @@ fun FeedRecordingScreenContent(
                     .wrapContentWidth(Alignment.CenterHorizontally)
                     .widthIn(max = 560.dp)
                     .padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = stringResource(R.string.choose_nursing_side),
@@ -339,7 +323,7 @@ fun FeedRecordingScreenContent(
                         label = stringResource(R.string.side_left),
                         selected = selectedSide == BreastSide.LEFT,
                         isLastTime = lastFeedSide == BreastSide.LEFT,
-                        enabled = !isTimerRunning,
+                        enabled = !hasActiveSession,
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         accentColor = MaterialTheme.colorScheme.primary,
@@ -350,7 +334,7 @@ fun FeedRecordingScreenContent(
                         label = stringResource(R.string.side_right),
                         selected = selectedSide == BreastSide.RIGHT,
                         isLastTime = lastFeedSide == BreastSide.RIGHT,
-                        enabled = !isTimerRunning,
+                        enabled = !hasActiveSession,
                         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         accentColor = MaterialTheme.colorScheme.secondary,
@@ -360,9 +344,10 @@ fun FeedRecordingScreenContent(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                if (!isTimerRunning && !hasActiveSession) {
+                if (!hasActiveSession) {
                     Button(
                         onClick = onStart,
+                        enabled = conflictingSession == null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(60.dp),
@@ -389,27 +374,29 @@ fun FeedRecordingScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onReset,
+                            onClick = onTogglePause,
                             modifier = Modifier
-                                .weight(0.42f)
+                                .weight(0.46f)
                                 .height(58.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Icon(
-                                imageVector = Icons.Default.RestartAlt,
+                                imageVector = if (isTimerRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.discard_timer),
-                                style = MaterialTheme.typography.labelLarge
+                                text = stringResource(
+                                    if (isTimerRunning) R.string.timer_pause else R.string.timer_resume
+                                ),
+                                style = MaterialTheme.typography.titleSmall
                             )
                         }
                         Button(
                             onClick = onStopAndSave,
                             modifier = Modifier
-                                .weight(0.58f)
+                                .weight(0.54f)
                                 .height(58.dp),
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(
@@ -429,6 +416,75 @@ fun FeedRecordingScreenContent(
                             )
                         }
                     }
+
+                    TextButton(
+                        onClick = onReset,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = stringResource(R.string.discard_timer))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TimerConflictCard(
+    session: ActiveTimerSnapshot,
+    onOpen: () -> Unit,
+    onStopFirst: () -> Unit
+) {
+    val name = session.babyName ?: stringResource(R.string.app_name)
+    val message = if (session.sessionType == TimerSessionType.FEEDING) {
+        stringResource(R.string.timer_other_feed_active, name)
+    } else {
+        stringResource(R.string.timer_other_sleep_active, name)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.timer_conflict_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer
+            )
+            Text(
+                text = "$message • ${session.elapsedSeconds.formatTime()}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onOpen,
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary
+                    )
+                ) {
+                    Text(stringResource(R.string.timer_open_active))
+                }
+                OutlinedButton(
+                    onClick = onStopFirst,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(stringResource(R.string.timer_stop_first))
                 }
             }
         }

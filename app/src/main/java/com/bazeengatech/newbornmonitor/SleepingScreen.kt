@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,14 +30,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.ActiveSessionBanner
 import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
 import com.bazeengatech.newbornmonitor.ui.components.NurseryEmptyState
 import com.bazeengatech.newbornmonitor.ui.components.NurserySectionHeader
@@ -63,8 +67,21 @@ fun SleepingScreen(
     navigateBack: () -> Unit = {},
     onStartSleep: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val records by viewModel.groupedRecords.collectAsState()
+    val activeSession by StopWatchService.activeSession.collectAsState()
+    val isSleepActive = activeSession.sessionType == TimerSessionType.SLEEPING
     val nurseryColors = LocalNurseryColors.current
+
+    val completedRecords = remember(records, activeSession.recordId, isSleepActive) {
+        if (!isSleepActive || activeSession.recordId == null) {
+            records
+        } else {
+            records.mapValues { (_, list) ->
+                list.filter { it.id.toLong() != activeSession.recordId }
+            }.filterValues { it.isNotEmpty() }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -76,11 +93,22 @@ fun SleepingScreen(
             )
         },
         floatingActionButton = {
-            if (records.isNotEmpty()) {
+            if (completedRecords.isNotEmpty() || isSleepActive) {
                 ExtendedFloatingActionButton(
                     onClick = onStartSleep,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.start_sleep_fab)) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSleepActive) Icons.Default.Timer else Icons.Default.Add,
+                            contentDescription = null
+                        )
+                    },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isSleepActive) R.string.timer_open_active else R.string.start_sleep_fab
+                            )
+                        )
+                    },
                     containerColor = nurseryColors.sleepAccent,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = MaterialTheme.shapes.medium
@@ -90,7 +118,17 @@ fun SleepingScreen(
     ) { innerPadding ->
         SleepingScreenContent(
             modifier = modifier.padding(innerPadding),
-            groupedRecords = records,
+            groupedRecords = completedRecords,
+            activeSession = activeSession.takeIf { isSleepActive },
+            onOpenActiveTimer = onStartSleep,
+            onToggleActivePause = {
+                if (activeSession.isRunning) {
+                    StopWatchService.pauseSession(context)
+                } else {
+                    StopWatchService.resumeSession(context)
+                }
+            },
+            onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
             onStartSleep = onStartSleep
         )
     }
@@ -100,11 +138,15 @@ fun SleepingScreen(
 fun SleepingScreenContent(
     modifier: Modifier = Modifier,
     groupedRecords: Map<LocalDate, List<SleepingRecord>>,
+    activeSession: ActiveTimerSnapshot? = null,
+    onOpenActiveTimer: () -> Unit = {},
+    onToggleActivePause: () -> Unit = {},
+    onStopActiveTimer: () -> Unit = {},
     onStartSleep: () -> Unit = {}
 ) {
     val nurseryColors = LocalNurseryColors.current
 
-    if (groupedRecords.isEmpty()) {
+    if (groupedRecords.isEmpty() && activeSession == null) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -125,6 +167,17 @@ fun SleepingScreenContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            activeSession?.let { session ->
+                item(key = "active_sleep_banner") {
+                    ActiveSessionBanner(
+                        session = session,
+                        onOpen = onOpenActiveTimer,
+                        onTogglePause = onToggleActivePause,
+                        onStopAndSave = onStopActiveTimer
+                    )
+                }
+            }
+
             groupedRecords.forEach { (date, dayRecords) ->
                 val totalMillis = dayRecords.sumOf {
                     Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L)

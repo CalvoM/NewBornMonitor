@@ -20,7 +20,9 @@ data class HomeSummary(
     val lastFeedTime: LocalDateTime? = null,
     val lastFeedSide: BreastSide? = null,
     val feedsToday: Int = 0,
-    val sleepTodayDuration: Duration = Duration.ZERO
+    val sleepTodayDuration: Duration = Duration.ZERO,
+    val lastDiaperTime: LocalDateTime? = null,
+    val diapersToday: Int = 0
 ) {
     val suggestedNextSide: BreastSide?
         get() = lastFeedSide?.let { if (it == BreastSide.LEFT) BreastSide.RIGHT else BreastSide.LEFT }
@@ -32,7 +34,8 @@ class HomeScreenViewModel(
     private val babyRepository: BabyRepository,
     private val breastFeedingRecordRepository: BreastFeedingRecordRepository,
     private val sleepingRecordRepository: SleepingRecordRepository,
-    private val milestoneRecordRepository: MilestoneRecordRepository
+    private val milestoneRecordRepository: MilestoneRecordRepository,
+    private val diaperChangeRecordRepository: DiaperChangeRecordRepository
 ) : AndroidViewModel(application) {
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
@@ -59,19 +62,24 @@ class HomeScreenViewModel(
     val summary: StateFlow<HomeSummary> = NewBornDatabase.dbGeneration.flatMapLatest {
         combine(
             breastFeedingRecordRepository.getBreastFeedingRecordsByBabyIdStream(babyId),
-            sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId)
-        ) { feeds, sleeps ->
+            sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId),
+            diaperChangeRecordRepository.getDiaperChangesByBabyIdStream(babyId)
+        ) { feeds, sleeps, diapers ->
             val today = LocalDate.now()
             val latestFeed = feeds.maxByOrNull { it.startTime }
             val feedsToday = feeds.count { it.startTime.toLocalDate() == today }
             val totalSleepTodayMillis = sleeps
                 .filter { it.startTime.toLocalDate() == today }
                 .sumOf { Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L) }
+            val latestDiaper = diapers.maxByOrNull { it.recordedAt }
+            val diapersToday = countDiaperChangesOnDate(diapers, today)
             HomeSummary(
                 lastFeedTime = latestFeed?.startTime,
                 lastFeedSide = latestFeed?.side,
                 feedsToday = feedsToday,
-                sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis)
+                sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis),
+                lastDiaperTime = latestDiaper?.recordedAt,
+                diapersToday = diapersToday
             )
         }
     }.stateIn(
@@ -79,6 +87,20 @@ class HomeScreenViewModel(
         started = SharingStarted.WhileSubscribed(5000L),
         initialValue = HomeSummary()
     )
+
+    fun logQuickDiaperChange(onLogged: (DiaperChangeRecord) -> Unit) {
+        viewModelScope.launch {
+            val activeId = activeBaby.value?.id ?: babyId
+            val record = DiaperChangeRecord(
+                babyId = activeId,
+                recordedAt = LocalDateTime.now(),
+                notes = null
+            )
+            val newId = diaperChangeRecordRepository.insertRecord(record)
+            DiaperChangeWidgetProvider.requestUpdate(getApplication())
+            onLogged(record.copy(id = newId.toInt()))
+        }
+    }
 
     fun addBaby(
         name: String,
@@ -116,6 +138,8 @@ class HomeScreenViewModel(
             }
             val updated = babyRepository.updateBaby(baby.copy(name = trimmed))
             if (updated > 0) {
+                DiaperChangeWidgetProvider.requestUpdate(getApplication())
+                TimerWidgetHelper.requestAllTimerWidgetsUpdate(getApplication())
                 onRenamed()
             } else {
                 onDuplicate()
@@ -132,7 +156,10 @@ class HomeScreenViewModel(
             breastFeedingRecordRepository.deleteByBabyId(baby.id)
             sleepingRecordRepository.deleteByBabyId(baby.id)
             milestoneRecordRepository.deleteByBabyId(baby.id)
+            diaperChangeRecordRepository.deleteByBabyId(baby.id)
             babyRepository.deleteBaby(baby)
+            DiaperChangeWidgetProvider.requestUpdate(getApplication())
+            TimerWidgetHelper.requestAllTimerWidgetsUpdate(getApplication())
             val nextId = if (baby.id == babyId) {
                 remaining.firstOrNull()?.id
             } else {

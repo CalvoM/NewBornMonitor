@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -30,14 +31,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.ActiveSessionBanner
 import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
 import com.bazeengatech.newbornmonitor.ui.components.NurseryEmptyState
 import com.bazeengatech.newbornmonitor.ui.components.NurserySectionHeader
@@ -64,8 +68,21 @@ fun FeedingScreen(
     onStartFeeding: () -> Unit = {},
     viewModel: FeedingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
+    val context = LocalContext.current
     val records by viewModel.groupedRecords.collectAsState()
     val lastFeed by viewModel.lastFeed.collectAsState()
+    val activeSession by StopWatchService.activeSession.collectAsState()
+    val isFeedActive = activeSession.sessionType == TimerSessionType.FEEDING
+
+    val completedRecords = remember(records, activeSession.recordId, isFeedActive) {
+        if (!isFeedActive || activeSession.recordId == null) {
+            records
+        } else {
+            records.mapValues { (_, list) ->
+                list.filter { it.id.toLong() != activeSession.recordId }
+            }.filterValues { it.isNotEmpty() }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -77,11 +94,22 @@ fun FeedingScreen(
             )
         },
         floatingActionButton = {
-            if (records.isNotEmpty()) {
+            if (completedRecords.isNotEmpty() || isFeedActive) {
                 ExtendedFloatingActionButton(
                     onClick = onStartFeeding,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.start_feed_fab)) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isFeedActive) Icons.Default.Timer else Icons.Default.Add,
+                            contentDescription = null
+                        )
+                    },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isFeedActive) R.string.timer_open_active else R.string.start_feed_fab
+                            )
+                        )
+                    },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = MaterialTheme.shapes.medium
@@ -91,8 +119,18 @@ fun FeedingScreen(
     ) { innerPadding ->
         FeedingScreenContent(
             modifier = modifier.padding(innerPadding),
-            groupedRecords = records,
-            lastFeed = lastFeed,
+            groupedRecords = completedRecords,
+            lastFeed = lastFeed?.takeIf { !isFeedActive || it.id.toLong() != activeSession.recordId },
+            activeSession = activeSession.takeIf { isFeedActive },
+            onOpenActiveTimer = onStartFeeding,
+            onToggleActivePause = {
+                if (activeSession.isRunning) {
+                    StopWatchService.pauseSession(context)
+                } else {
+                    StopWatchService.resumeSession(context)
+                }
+            },
+            onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
             onStartFeeding = onStartFeeding
         )
     }
@@ -103,9 +141,13 @@ fun FeedingScreenContent(
     modifier: Modifier = Modifier,
     groupedRecords: Map<LocalDate, List<BreastFeedingRecord>>,
     lastFeed: BreastFeedingRecord? = null,
+    activeSession: ActiveTimerSnapshot? = null,
+    onOpenActiveTimer: () -> Unit = {},
+    onToggleActivePause: () -> Unit = {},
+    onStopActiveTimer: () -> Unit = {},
     onStartFeeding: () -> Unit = {}
 ) {
-    if (groupedRecords.isEmpty()) {
+    if (groupedRecords.isEmpty() && activeSession == null) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -126,6 +168,17 @@ fun FeedingScreenContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            activeSession?.let { session ->
+                item(key = "active_feed_banner") {
+                    ActiveSessionBanner(
+                        session = session,
+                        onOpen = onOpenActiveTimer,
+                        onTogglePause = onToggleActivePause,
+                        onStopAndSave = onStopActiveTimer
+                    )
+                }
+            }
+
             lastFeed?.let { latest ->
                 item(key = "next_side_banner") {
                     NextSideBanner(lastFeed = latest)

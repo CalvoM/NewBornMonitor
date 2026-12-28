@@ -20,12 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BabyChangingStation
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,6 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,12 +59,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bazeengatech.newbornmonitor.ui.components.ActiveSessionBanner
 import com.bazeengatech.newbornmonitor.ui.components.BabyAvatar
 import com.bazeengatech.newbornmonitor.ui.components.BabyChipRow
 import com.bazeengatech.newbornmonitor.ui.components.BabySwitcherBottomSheet
@@ -90,15 +99,20 @@ fun HomeScreen(
     onAllBabiesDeleted: () -> Unit = {},
     onRecordFeeding: (Baby) -> Unit,
     onRecordSleeping: (Baby) -> Unit,
+    onOpenActiveTimer: (ActiveTimerSnapshot) -> Unit = {},
+    onRecordDiaperChange: (Baby, Int) -> Unit = { _, _ -> },
     onCaptureMilestone: (Baby) -> Unit,
     onViewTimeline: (Baby) -> Unit = {},
     onOpenBackupSettings: (Baby) -> Unit = {},
     viewModel: HomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
+    val context = LocalContext.current
     val summary by viewModel.summary.collectAsState()
     val allBabies by viewModel.allBabies.collectAsState()
     val activeBaby by viewModel.activeBaby.collectAsState()
+    val activeSession by StopWatchService.activeSession.collectAsState()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showSwitcherSheet by remember { mutableStateOf(false) }
 
@@ -112,6 +126,8 @@ fun HomeScreen(
     }
 
     val duplicateTemplate = stringResource(R.string.duplicate_baby_name_error)
+    val diaperLoggedTemplate = stringResource(R.string.diaper_logged_snackbar)
+    val diaperAddNoteLabel = stringResource(R.string.diaper_add_note_action)
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -132,6 +148,12 @@ fun HomeScreen(
                     scope.launch {
                         drawerState.close()
                         onRecordSleeping(baby)
+                    }
+                },
+                onDiapersClick = {
+                    scope.launch {
+                        drawerState.close()
+                        onRecordDiaperChange(baby, -1)
                     }
                 },
                 onMilestonesClick = {
@@ -167,6 +189,7 @@ fun HomeScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
                     navigationIcon = {
@@ -231,14 +254,54 @@ fun HomeScreen(
                 babies = allBabies,
                 activeBaby = baby,
                 summary = summary,
+                activeSession = activeSession,
                 onSelectBaby = { selected ->
                     if (selected.id != baby.id) {
                         onSwitchBaby(selected.id)
                     }
                 },
                 onOpenSwitcher = { showSwitcherSheet = true },
-                onRecordFeeding = { onRecordFeeding(baby) },
-                onRecordSleeping = { onRecordSleeping(baby) }
+                onOpenActiveTimer = { onOpenActiveTimer(activeSession) },
+                onToggleActivePause = {
+                    if (activeSession.isRunning) {
+                        StopWatchService.pauseSession(context)
+                    } else {
+                        StopWatchService.resumeSession(context)
+                    }
+                },
+                onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+                onRecordFeeding = {
+                    if (activeSession.isMatching(TimerSessionType.FEEDING, baby.id)) {
+                        onOpenActiveTimer(activeSession)
+                    } else {
+                        onRecordFeeding(baby)
+                    }
+                },
+                onRecordSleeping = {
+                    if (activeSession.isMatching(TimerSessionType.SLEEPING, baby.id)) {
+                        onOpenActiveTimer(activeSession)
+                    } else {
+                        onRecordSleeping(baby)
+                    }
+                },
+                onOpenDiaperChanges = { onRecordDiaperChange(baby, -1) },
+                onQuickLogDiaper = {
+                    viewModel.logQuickDiaperChange { saved ->
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = String.format(
+                                    diaperLoggedTemplate,
+                                    formatClockTime(saved.recordedAt)
+                                ),
+                                actionLabel = diaperAddNoteLabel,
+                                duration = SnackbarDuration.Short
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                onRecordDiaperChange(baby, saved.id)
+                            }
+                        }
+                    }
+                }
             )
         }
     }
@@ -293,10 +356,16 @@ fun HomeScreenContent(
     babies: List<Baby> = emptyList(),
     activeBaby: Baby = Baby(1, "Maya"),
     summary: HomeSummary,
+    activeSession: ActiveTimerSnapshot = ActiveTimerSnapshot(),
     onSelectBaby: (Baby) -> Unit = {},
     onOpenSwitcher: () -> Unit = {},
+    onOpenActiveTimer: () -> Unit = {},
+    onToggleActivePause: () -> Unit = {},
+    onStopActiveTimer: () -> Unit = {},
     onRecordFeeding: () -> Unit,
-    onRecordSleeping: () -> Unit
+    onRecordSleeping: () -> Unit,
+    onOpenDiaperChanges: () -> Unit = {},
+    onQuickLogDiaper: () -> Unit = {}
 ) {
     val nurseryColors = LocalNurseryColors.current
     val greeting = remember { greetingForHour(LocalDateTime.now().hour) }
@@ -328,6 +397,16 @@ fun HomeScreenContent(
             )
         }
 
+        // Active Timer Session Banner (visible immediately upon returning to app)
+        if (activeSession.hasActiveSession) {
+            ActiveSessionBanner(
+                session = activeSession,
+                onOpen = onOpenActiveTimer,
+                onTogglePause = onToggleActivePause,
+                onStopAndSave = onStopActiveTimer
+            )
+        }
+
         // One-tap Sibling Switcher Chips (shown automatically when 2+ children exist)
         if (babies.size > 1) {
             BabyChipRow(
@@ -344,9 +423,18 @@ fun HomeScreenContent(
         Spacer(modifier = Modifier.height(4.dp))
 
         // Primary One-Handed Actions (Breastfeed + Sleep)
+        val feedIsActive = activeSession.isMatching(TimerSessionType.FEEDING, activeBaby.id)
+        val feedSubtitle = if (feedIsActive) {
+            stringResource(
+                if (activeSession.isRunning) R.string.timer_active_subtitle_running else R.string.timer_active_subtitle_paused,
+                activeSession.elapsedSeconds.formatTime()
+            )
+        } else {
+            stringResource(R.string.home_action_feed_sub)
+        }
         FeaturedActionCard(
             title = stringResource(R.string.home_action_feed),
-            subtitle = stringResource(R.string.home_action_feed_sub),
+            subtitle = feedSubtitle,
             icon = Icons.Default.ChildCare,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -354,14 +442,30 @@ fun HomeScreenContent(
             onClick = onRecordFeeding
         )
 
+        val sleepIsActive = activeSession.isMatching(TimerSessionType.SLEEPING, activeBaby.id)
+        val sleepSubtitle = if (sleepIsActive) {
+            stringResource(
+                if (activeSession.isRunning) R.string.timer_active_subtitle_running else R.string.timer_active_subtitle_paused,
+                activeSession.elapsedSeconds.formatTime()
+            )
+        } else {
+            stringResource(R.string.home_action_sleep_sub)
+        }
         FeaturedActionCard(
             title = stringResource(R.string.home_action_sleep),
-            subtitle = stringResource(R.string.home_action_sleep_sub),
+            subtitle = sleepSubtitle,
             icon = Icons.Default.Bedtime,
             containerColor = nurseryColors.sleepContainer,
             contentColor = nurseryColors.onSleepContainer,
             iconBackgroundColor = nurseryColors.sleepAccent.copy(alpha = 0.16f),
             onClick = onRecordSleeping
+        )
+
+        DiaperChangeActionCard(
+            lastDiaperTime = summary.lastDiaperTime,
+            diapersToday = summary.diapersToday,
+            onOpen = onOpenDiaperChanges,
+            onQuickLog = onQuickLogDiaper
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -453,6 +557,11 @@ private fun DailySnapshotCard(summary: HomeSummary) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    text = stringResource(R.string.home_diapers_count_today, summary.diapersToday),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         }
     }
@@ -516,6 +625,83 @@ private fun FeaturedActionCard(
                 contentDescription = null,
                 tint = contentColor
             )
+        }
+    }
+}
+
+@Composable
+private fun DiaperChangeActionCard(
+    lastDiaperTime: LocalDateTime?,
+    diapersToday: Int,
+    onOpen: () -> Unit,
+    onQuickLog: () -> Unit
+) {
+    val subtitle = if (lastDiaperTime != null) {
+        "${formatTimeAgo(lastDiaperTime)} • ${stringResource(R.string.home_diapers_count_today, diapersToday)}"
+    } else {
+        stringResource(R.string.home_action_diaper_sub)
+    }
+
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(104.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.BabyChangingStation,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_action_diaper),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Button(
+                onClick = onQuickLog,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                )
+            ) {
+                Text(
+                    text = stringResource(R.string.home_diaper_log_now),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

@@ -46,6 +46,19 @@ fun NewBornNavHost(
                 onRecordSleeping = { baby ->
                     navHostController.navigate(SleepingScreenRoute(baby.id))
                 },
+                onOpenActiveTimer = { session ->
+                    val targetBabyId = session.babyId ?: route.babyID
+                    when (session.sessionType) {
+                        TimerSessionType.FEEDING ->
+                            navHostController.navigate(FeedRecordingScreenRoute(targetBabyId))
+                        TimerSessionType.SLEEPING ->
+                            navHostController.navigate(SleepingRecordScreenRoute(targetBabyId))
+                        null -> Unit
+                    }
+                },
+                onRecordDiaperChange = { baby, editRecordId ->
+                    navHostController.navigate(DiaperChangeScreenRoute(baby.id, editRecordId))
+                },
                 onCaptureMilestone = { baby ->
                     navHostController.navigate(CaptureMilestoneScreenRoute(baby.id))
                 },
@@ -78,6 +91,14 @@ fun NewBornNavHost(
                 }
             )
         }
+        composable<DiaperChangeScreenRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<DiaperChangeScreenRoute>()
+            DiaperChangeScreen(
+                modifier = modifier,
+                editRecordId = route.editRecordId,
+                navigateBack = { navHostController.popBackStack() }
+            )
+        }
         composable<CaptureMilestoneScreenRoute> { backStackEntry ->
             val route = backStackEntry.toRoute<CaptureMilestoneScreenRoute>()
             CaptureMilestoneScreen(
@@ -91,7 +112,17 @@ fun NewBornNavHost(
             SleepRecordingScreen(
                 modifier = modifier,
                 babyID = route.babyID,
-                navigateBack = { navHostController.popBackStack() }
+                navigateBack = { navHostController.popBackStack() },
+                onOpenConflictingTimer = { session ->
+                    val targetBabyId = session.babyId ?: route.babyID
+                    when (session.sessionType) {
+                        TimerSessionType.FEEDING ->
+                            navHostController.navigate(FeedRecordingScreenRoute(targetBabyId))
+                        TimerSessionType.SLEEPING ->
+                            navHostController.navigate(SleepingRecordScreenRoute(targetBabyId))
+                        null -> Unit
+                    }
+                }
             )
         }
         composable<FeedRecordingScreenRoute> { backStackEntry ->
@@ -99,7 +130,17 @@ fun NewBornNavHost(
             FeedRecordingScreen(
                 modifier = modifier,
                 babyID = route.babyID,
-                navigateBack = { navHostController.popBackStack() }
+                navigateBack = { navHostController.popBackStack() },
+                onOpenConflictingTimer = { session ->
+                    val targetBabyId = session.babyId ?: route.babyID
+                    when (session.sessionType) {
+                        TimerSessionType.FEEDING ->
+                            navHostController.navigate(FeedRecordingScreenRoute(targetBabyId))
+                        TimerSessionType.SLEEPING ->
+                            navHostController.navigate(SleepingRecordScreenRoute(targetBabyId))
+                        null -> Unit
+                    }
+                }
             )
         }
         composable<TimelineScreenRoute> { _ ->

@@ -37,10 +37,18 @@ fun NewBornMonitorAppBar(
     )
 }
 
+sealed class AppDeepLink {
+    data class Diaper(val babyId: Int, val editRecordId: Int = -1) : AppDeepLink()
+    data class FeedingTimer(val babyId: Int) : AppDeepLink()
+    data class SleepingTimer(val babyId: Int) : AppDeepLink()
+}
+
 @Composable
 fun NewBornMonitorApp(
     isDarkTheme: Boolean = false,
-    onToggleNightMode: () -> Unit = {}
+    onToggleNightMode: () -> Unit = {},
+    pendingDeepLink: AppDeepLink? = null,
+    onConsumeDeepLink: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val viewModel: WelcomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
@@ -54,11 +62,47 @@ fun NewBornMonitorApp(
             val initialBaby = resolveActiveBaby(babiesUIState.babies, savedId)
             if (initialBaby != null) {
                 ActiveBabyPreferences.setActiveBabyId(context, initialBaby.id)
+                DiaperChangeWidgetProvider.requestUpdate(context)
+                TimerWidgetHelper.requestAllTimerWidgetsUpdate(context)
                 navController.navigate(HomeScreenRoute(initialBaby.id)) {
                     popUpTo(navController.graph.id) { inclusive = true }
                 }
             }
             hasResolvedInitialRoute = true
+        }
+    }
+
+    LaunchedEffect(babiesUIState.isLoaded, hasResolvedInitialRoute, pendingDeepLink) {
+        if (babiesUIState.isLoaded && hasResolvedInitialRoute && pendingDeepLink != null) {
+            val requestedBabyId = when (pendingDeepLink) {
+                is AppDeepLink.Diaper -> pendingDeepLink.babyId
+                is AppDeepLink.FeedingTimer -> pendingDeepLink.babyId
+                is AppDeepLink.SleepingTimer -> pendingDeepLink.babyId
+            }
+            val targetBaby = resolveActiveBaby(babiesUIState.babies, requestedBabyId)
+            if (targetBaby != null) {
+                ActiveBabyPreferences.setActiveBabyId(context, targetBaby.id)
+                DiaperChangeWidgetProvider.requestUpdate(context)
+                TimerWidgetHelper.requestAllTimerWidgetsUpdate(context)
+                navController.navigate(HomeScreenRoute(targetBaby.id)) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                }
+                when (pendingDeepLink) {
+                    is AppDeepLink.Diaper -> navController.navigate(
+                        DiaperChangeScreenRoute(
+                            babyID = targetBaby.id,
+                            editRecordId = pendingDeepLink.editRecordId
+                        )
+                    )
+                    is AppDeepLink.FeedingTimer -> navController.navigate(
+                        FeedRecordingScreenRoute(targetBaby.id)
+                    )
+                    is AppDeepLink.SleepingTimer -> navController.navigate(
+                        SleepingRecordScreenRoute(targetBaby.id)
+                    )
+                }
+            }
+            onConsumeDeepLink()
         }
     }
 
@@ -79,12 +123,16 @@ fun NewBornMonitorApp(
             onToggleNightMode = onToggleNightMode,
             onSwitchBaby = { babyId ->
                 ActiveBabyPreferences.setActiveBabyId(context, babyId)
+                DiaperChangeWidgetProvider.requestUpdate(context)
+                TimerWidgetHelper.requestAllTimerWidgetsUpdate(context)
                 navController.navigate(HomeScreenRoute(babyId)) {
                     popUpTo(navController.graph.id) { inclusive = true }
                 }
             },
             onAllBabiesDeleted = {
                 ActiveBabyPreferences.clearActiveBabyId(context)
+                DiaperChangeWidgetProvider.requestUpdate(context)
+                TimerWidgetHelper.requestAllTimerWidgetsUpdate(context)
                 navController.navigate(WelcomeScreenRoute) {
                     popUpTo(navController.graph.id) { inclusive = true }
                 }
