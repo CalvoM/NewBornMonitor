@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_diaper_bg">#FF181B19</color>
+    <color name="widget_diaper_border">#FF3A3E3A</color>
+    <color name="widget_diaper_title">#FFE6E3DC</color>
+    <color name="widget_diaper_subtitle">#FFC4C2BA</color>
+    <color name="widget_diaper_accent">#FFFFB69E</color>
+    <color name="widget_diaper_on_accent">#FF562111</color>
+    <color name="widget_diaper_chip_bg">#FF6E3524</color>
+    <color name="widget_diaper_chip_text">#FFFFDFD3</color>
+    <color name="widget_diaper_icon_bg">#33FFB69E</color>
+</resources>

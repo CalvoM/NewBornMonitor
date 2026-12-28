@@ -32,3 +32,11 @@ create table if not exists milestone_records (
   recorded_at  timestamptz not null,
   updated_at   timestamptz not null default now()
 );
+
+create table if not exists diaper_change_records (
+  id           serial primary key,
+  baby_id      int references babies(id) not null,
+  recorded_at  timestamptz not null,
+  notes        text,
+  updated_at   timestamptz not null default now()
+);

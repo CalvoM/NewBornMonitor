@@ -3,9 +3,11 @@ package com.bazeengatech.newbornmonitor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,6 +23,10 @@ sealed class TimelineEntry {
         override val timestamp: LocalDateTime get() = record.startTime
     }
 
+    data class DiaperChange(val record: DiaperChangeRecord) : TimelineEntry() {
+        override val timestamp: LocalDateTime get() = record.recordedAt
+    }
+
     data class Milestone(val record: MilestoneRecord) : TimelineEntry() {
         override val timestamp: LocalDateTime get() = record.recordedAt
     }
@@ -30,23 +36,29 @@ class TimelineScreenViewModel(
     savedStateHandle: SavedStateHandle,
     sleepingRepo: SleepingRecordRepository,
     feedingRepo: BreastFeedingRecordRepository,
-    milestoneRepo: MilestoneRecordRepository
+    milestoneRepo: MilestoneRecordRepository,
+    diaperChangeRepo: DiaperChangeRecordRepository
 ) : ViewModel() {
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val timelineEntries: StateFlow<Map<LocalDate, List<TimelineEntry>>> =
-        combine(
-            sleepingRepo.getSleepingRecordsByBabyIdStream(babyId),
-            feedingRepo.getBreastFeedingRecordsByBabyIdStream(babyId),
-            milestoneRepo.getMilestoneRecordsStream(babyId)
-        ) { sleeps, feeds, milestones ->
-            val allEntries = mutableListOf<TimelineEntry>()
-            allEntries.addAll(sleeps.map { TimelineEntry.Sleep(it) })
-            allEntries.addAll(feeds.map { TimelineEntry.Feed(it) })
-            allEntries.addAll(milestones.map { TimelineEntry.Milestone(it) })
+        NewBornDatabase.dbGeneration.flatMapLatest {
+            combine(
+                sleepingRepo.getSleepingRecordsByBabyIdStream(babyId),
+                feedingRepo.getBreastFeedingRecordsByBabyIdStream(babyId),
+                milestoneRepo.getMilestoneRecordsStream(babyId),
+                diaperChangeRepo.getDiaperChangesByBabyIdStream(babyId)
+            ) { sleeps, feeds, milestones, diapers ->
+                val allEntries = mutableListOf<TimelineEntry>()
+                allEntries.addAll(sleeps.map { TimelineEntry.Sleep(it) })
+                allEntries.addAll(feeds.map { TimelineEntry.Feed(it) })
+                allEntries.addAll(milestones.map { TimelineEntry.Milestone(it) })
+                allEntries.addAll(diapers.map { TimelineEntry.DiaperChange(it) })
 
-            allEntries.sortedByDescending { it.timestamp }
-                .groupBy { it.timestamp.toLocalDate() }
+                allEntries.sortedByDescending { it.timestamp }
+                    .groupBy { it.timestamp.toLocalDate() }
+            }
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),

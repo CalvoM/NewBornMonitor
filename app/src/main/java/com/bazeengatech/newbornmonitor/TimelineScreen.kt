@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BabyChangingStation
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Timeline
@@ -70,7 +71,7 @@ object TimelineScreenOptions : ScreenOptions {
 }
 
 private enum class TimelineFilter {
-    ALL, FEEDS, SLEEP, MILESTONES
+    ALL, FEEDS, SLEEP, DIAPERS, MILESTONES
 }
 
 @Composable
@@ -115,6 +116,7 @@ fun TimelineScreenContent(
                         TimelineFilter.ALL -> true
                         TimelineFilter.FEEDS -> entry is TimelineEntry.Feed
                         TimelineFilter.SLEEP -> entry is TimelineEntry.Sleep
+                        TimelineFilter.DIAPERS -> entry is TimelineEntry.DiaperChange
                         TimelineFilter.MILESTONES -> entry is TimelineEntry.Milestone
                     }
                 }
@@ -145,6 +147,11 @@ fun TimelineScreenContent(
                     label = stringResource(R.string.timeline_filter_sleep),
                     selected = selectedFilter == TimelineFilter.SLEEP,
                     onClick = { selectedFilter = TimelineFilter.SLEEP }
+                )
+                TimelineFilterChip(
+                    label = stringResource(R.string.timeline_filter_diapers),
+                    selected = selectedFilter == TimelineFilter.DIAPERS,
+                    onClick = { selectedFilter = TimelineFilter.DIAPERS }
                 )
                 TimelineFilterChip(
                     label = stringResource(R.string.timeline_filter_milestones),
@@ -221,6 +228,7 @@ private fun TimelineRowItem(
     val dotColor: Color = when (entry) {
         is TimelineEntry.Feed -> MaterialTheme.colorScheme.primary
         is TimelineEntry.Sleep -> nurseryColors.sleepAccent
+        is TimelineEntry.DiaperChange -> MaterialTheme.colorScheme.secondary
         is TimelineEntry.Milestone -> MaterialTheme.colorScheme.tertiary
     }
 
@@ -345,6 +353,45 @@ fun TimelineEntryCard(entry: TimelineEntry) {
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     SideBadge(side = entry.record.side)
+                }
+                is TimelineEntry.DiaperChange -> {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BabyChangingStation,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.diaper_entry_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        entry.record.notes?.let { notes ->
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = notes,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = formatClockTime(entry.record.recordedAt),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                 }
                 is TimelineEntry.Milestone -> {
                     if (!entry.record.imagePath.isNullOrEmpty()) {

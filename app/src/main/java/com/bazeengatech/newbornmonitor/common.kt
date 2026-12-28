@@ -118,8 +118,14 @@ fun greetingForHour(hour: Int): String = when (hour) {
 }
 
 @Database(
-    entities = [Baby::class, SleepingRecord::class, BreastFeedingRecord::class, MilestoneRecord::class],
-    version = 2
+    entities = [
+        Baby::class,
+        SleepingRecord::class,
+        BreastFeedingRecord::class,
+        MilestoneRecord::class,
+        DiaperChangeRecord::class
+    ],
+    version = 3
 )
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
@@ -127,6 +133,7 @@ abstract class NewBornDatabase : RoomDatabase() {
     abstract fun sleepingRecordDao(): SleepingRecordDao
     abstract fun breastFeedingRecordDao(): BreastFeedingRecordDao
     abstract fun milestoneRecordDao(): MilestoneRecordDao
+    abstract fun diaperChangeRecordDao(): DiaperChangeRecordDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -146,6 +153,21 @@ abstract class NewBornDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `newborn_diaper_change_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `babyId` INTEGER NOT NULL,
+                        `recordedAt` TEXT NOT NULL,
+                        `notes` TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var Instance: NewBornDatabase? = null
 
@@ -158,7 +180,7 @@ abstract class NewBornDatabase : RoomDatabase() {
                     context.applicationContext,
                     NewBornDatabase::class.java, "newborn_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { Instance = it }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BabyChangingStation
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.CloudUpload
@@ -50,6 +51,7 @@ fun NurseryNavigationDrawer(
     onHomeClick: () -> Unit,
     onFeedingClick: () -> Unit,
     onSleepClick: () -> Unit,
+    onDiapersClick: () -> Unit = {},
     onMilestonesClick: () -> Unit,
     onTimelineClick: () -> Unit,
     onManageChildrenClick: () -> Unit,
@@ -141,6 +143,14 @@ fun NurseryNavigationDrawer(
                     label = { Text(stringResource(R.string.home_action_sleep)) },
                     selected = false,
                     onClick = onSleepClick,
+                    shape = itemShape,
+                    colors = itemColors
+                )
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.BabyChangingStation, contentDescription = null) },
+                    label = { Text(stringResource(R.string.diaper_screen_title)) },
+                    selected = false,
+                    onClick = onDiapersClick,
                     shape = itemShape,
                     colors = itemColors
                 )

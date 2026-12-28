@@ -4,6 +4,7 @@
     <string name="welcome_title">Welcome</string>
     <string name="feeding_screen_title">Feeding</string>
     <string name="sleeping_screen_title">Sleep</string>
+    <string name="diaper_screen_title">Diaper Changes</string>
     <string name="capture_milestone_title">Milestones</string>
     <string name="timeline_screen_title">Timeline</string>
     <string name="sleep_recording_title">Sleep Timer</string>
@@ -44,6 +45,10 @@
     <string name="home_action_feed_sub">Track side &amp; duration</string>
     <string name="home_action_sleep">Sleep</string>
     <string name="home_action_sleep_sub">Log naps &amp; night rest</string>
+    <string name="home_action_diaper">Diaper Change</string>
+    <string name="home_action_diaper_sub">One tap to record now</string>
+    <string name="home_diaper_log_now">Log Now</string>
+    <string name="home_diapers_count_today">%1$d diaper(s) today</string>
     <string name="home_action_milestones">Milestones</string>
     <string name="home_action_milestones_sub">Save photos &amp; notes</string>
     <string name="home_action_timeline">Timeline</string>
@@ -140,7 +145,32 @@
     <string name="timeline_filter_all">All</string>
     <string name="timeline_filter_feeds">Feeds</string>
     <string name="timeline_filter_sleep">Sleep</string>
+    <string name="timeline_filter_diapers">Diapers</string>
     <string name="timeline_filter_milestones">Milestones</string>
+
+    <!-- Diaper Changes -->
+    <string name="diaper_changed_now_button">Diaper Changed Now</string>
+    <string name="diaper_quick_card_title">Ready to record a change?</string>
+    <string name="diaper_last_summary">Last changed %1$s (%2$s)</string>
+    <string name="diaper_no_changes_yet">No diaper changes yet</string>
+    <string name="diaper_no_changes_short">No changes yet</string>
+    <string name="diaper_no_changes_subtitle">Tap the button above whenever you change a diaper. Notes are always optional.</string>
+    <string name="diaper_notes_label">Notes (optional)</string>
+    <string name="diaper_notes_placeholder">e.g., rash cream applied, wet, extra fussy…</string>
+    <string name="diaper_logged_snackbar">Diaper change logged at %s</string>
+    <string name="diaper_add_note_action">Add note</string>
+    <string name="diaper_edit_note_title">Diaper Change Note</string>
+    <string name="diaper_delete_button">Delete</string>
+    <string name="diaper_entry_title">Diaper Change</string>
+    <string name="diaper_tap_to_add_note">Tap to add a note</string>
+    <string name="diaper_widget_label">Diaper Change</string>
+    <string name="diaper_widget_description">Record a diaper change in one tap from your home or lock screen.</string>
+    <string name="diaper_widget_title_format">%s • Diapers</string>
+    <string name="diaper_widget_log_now">Changed Now</string>
+    <string name="diaper_widget_add_note">+ Note</string>
+    <string name="diaper_widget_logged_just_now">Logged %1$s • %2$d today</string>
+    <string name="diaper_widget_open_to_setup">Open app to add baby</string>
+    <string name="diaper_widget_open_app">Open App</string>
 
     <!-- Multi-child Switcher & Management -->
     <string name="switch_child_cd">Switch child</string>
@@ -152,7 +182,7 @@
     <string name="rename_child_cd">Rename %s</string>
     <string name="delete_child_cd">Remove %s</string>
     <string name="delete_child_title">Remove %s?</string>
-    <string name="delete_child_message">This removes %s and all of their logged feeds, sleep sessions, and milestones from this device.</string>
+    <string name="delete_child_message">This removes %s and all of their logged feeds, sleep sessions, diaper changes, and milestones from this device.</string>
     <string name="delete_confirm">Remove</string>
     <string name="save_changes">Save</string>
     <string name="cancel">Cancel</string>
