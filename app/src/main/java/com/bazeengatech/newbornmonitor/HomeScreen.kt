@@ -212,7 +212,7 @@ fun HomeScreen(
                         ) {
                             BabyAvatar(baby = baby, size = 34.dp)
                             Text(
-                                text = stringResource(R.string.home_nursery_title, baby.name),
+                                text = stringResource(R.string.home_nursery_title, baby.displayName),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,

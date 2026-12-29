@@ -43,6 +43,7 @@ class BackendSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val settings = CloudSyncPreferences.get(applicationContext)
         if (!settings.enabled || settings.accessToken.isNullOrBlank()) return Result.success()
+        if (HttpRemoteSyncRepository(applicationContext).syncFamilyChildren().isFailure) return Result.retry()
         val babies = NewBornDatabase.getDB(applicationContext).babyDao().getAll().first()
         for (baby in babies) {
             val result = CloudSyncManager(applicationContext).syncAll(baby.id)

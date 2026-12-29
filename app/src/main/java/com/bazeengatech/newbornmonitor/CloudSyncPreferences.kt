@@ -95,6 +95,14 @@ object CloudSyncPreferences {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString("baby_external:$localId", externalId) }
     }
 
+    fun savedBabyExternalId(context: Context, localId: Int): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("baby_external:$localId", null)
+
+    fun localBabyIdForExternalId(context: Context, externalId: String): Int? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.entries.firstNotNullOfOrNull { (key, value) ->
+            if (key.startsWith("baby_external:") && value == externalId) key.removePrefix("baby_external:").toIntOrNull() else null
+        }
+
     fun recordState(context: Context, externalId: String): CloudRecordSyncState? {
         val values = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val version = values.getInt("version:$externalId", 0)

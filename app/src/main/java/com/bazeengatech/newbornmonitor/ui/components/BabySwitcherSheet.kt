@@ -138,7 +138,7 @@ fun BabyChipRow(
                 ) {
                     BabyAvatar(baby = child, size = 26.dp)
                     Text(
-                        text = child.name,
+                        text = child.displayName,
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -379,7 +379,7 @@ fun BabySwitcherSheetContent(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = child.name,
+                                text = child.displayName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isActive) {

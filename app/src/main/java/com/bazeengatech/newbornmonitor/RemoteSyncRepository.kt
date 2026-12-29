@@ -1,6 +1,7 @@
 package com.bazeengatech.newbornmonitor
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,6 +11,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 interface RemoteSyncRepository {
+    suspend fun syncFamilyChildren(): Result<Unit>
     suspend fun ensureBaby(babyId: Int): Result<Unit>
     suspend fun fetchDiaperRecords(babyId: Int, since: LocalDateTime?): Result<List<DiaperChangeRecord>>
     suspend fun uploadDiaperRecord(record: DiaperChangeRecord): Result<Unit>
@@ -30,6 +32,46 @@ class HttpRemoteSyncRepository(
     private val settings get() = CloudSyncPreferences.get(context)
     private val api get() = CloudSyncApi(baseUrl)
 
+    override suspend fun syncFamilyChildren() = runCatching {
+        withContext(Dispatchers.IO) {
+            val token = settings.accessToken ?: throw IllegalStateException("Sign in before enabling web sync.")
+            val selectedFamilyId = settings.selectedFamilyId ?: return@withContext
+            val families = api.families(token)
+            val family = families.firstOrNull { it.id == selectedFamilyId } ?: return@withContext
+            val response = api.pull(token)
+            val remoteBabies = response.optJSONArray("babies") ?: JSONArray()
+            val remoteExternalIds = (0 until remoteBabies.length()).map { remoteBabies.getJSONObject(it).optString("externalId") }.toSet()
+            val database = NewBornDatabase.getDB(context)
+            val localBabies = database.babyDao().getAll().first().toMutableList()
+            for (index in 0 until remoteBabies.length()) {
+                val remote = remoteBabies.getJSONObject(index)
+                if (remote.optString("familyId") != selectedFamilyId) continue
+                val externalId = remote.optString("externalId")
+                val name = remote.optString("name").trim()
+                if (externalId.isBlank() || name.isBlank()) continue
+                val mappedLocalId = CloudSyncPreferences.localBabyIdForExternalId(context, externalId)
+                val local = mappedLocalId?.let { id -> localBabies.firstOrNull { it.id == id } }
+                    ?: localBabies.firstOrNull {
+                        it.name.trim().equals(name, ignoreCase = true) &&
+                            CloudSyncPreferences.savedBabyExternalId(context, it.id) == null &&
+                            CloudSyncPreferences.babyExternalId(context, it.id) !in remoteExternalIds
+                    }
+                val resolved = if (local != null) {
+                    CloudSyncPreferences.saveBabyExternalId(context, local.id, externalId)
+                    val updated = local.copy(cloudFamilyName = family.name)
+                    if (updated != local) database.babyDao().update(updated)
+                    updated
+                } else {
+                    val rowId = database.babyDao().add(Baby(name = name, cloudFamilyName = family.name))
+                    if (rowId <= 0L) continue
+                    Baby(id = rowId.toInt(), name = name, cloudFamilyName = family.name)
+                        .also { CloudSyncPreferences.saveBabyExternalId(context, it.id, externalId) }
+                }
+                if (localBabies.none { it.id == resolved.id }) localBabies += resolved
+            }
+        }
+    }
+
     override suspend fun ensureBaby(babyId: Int) = runCatching {
         withContext(Dispatchers.IO) {
             val token = settings.accessToken ?: throw IllegalStateException("Sign in before enabling web sync.")
@@ -46,10 +88,17 @@ class HttpRemoteSyncRepository(
             }
             if (matching.size == 1 && matching[0].optString("externalId").isNotBlank()) {
                 CloudSyncPreferences.saveBabyExternalId(context, babyId, matching[0].getString("externalId"))
+                val familyName = matching[0].optString("familyId").takeUnless { matching[0].isNull("familyId") || it.isBlank() }
+                    ?.let { familyId -> api.families(token).firstOrNull { it.id == familyId }?.name }
+                if (baby.cloudFamilyName != familyName) {
+                    NewBornDatabase.getDB(context).babyDao().update(baby.copy(cloudFamilyName = familyName))
+                }
             }
+            val externalId = CloudSyncPreferences.babyExternalId(context, babyId)
             api.push(token, JSONObject().put("babies", JSONArray().put(JSONObject()
-                .put("externalId", CloudSyncPreferences.babyExternalId(context, babyId))
+                .put("externalId", externalId)
                 .put("name", baby.name))).put("changes", JSONArray()))
+            CloudSyncPreferences.saveBabyExternalId(context, babyId, externalId)
             Unit
         }
     }
