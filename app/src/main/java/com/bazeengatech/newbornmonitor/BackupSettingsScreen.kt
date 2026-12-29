@@ -24,11 +24,13 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -43,6 +45,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -74,12 +78,15 @@ fun BackupSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val backupState by viewModel.backupState.collectAsState()
     val googleDriveState by viewModel.googleDriveState.collectAsState()
+    val cloudSyncSettings by viewModel.cloudSyncSettings.collectAsState()
+    val cloudConflicts by viewModel.cloudConflicts.collectAsState()
     val backupScheduleState by viewModel.backupScheduleState.collectAsState()
     val isCloudBusy by viewModel.isCloudBusy.collectAsState()
     val driveAuthRequest by viewModel.driveAuthRequest.collectAsState()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshBackupStatus()
+        viewModel.refreshCloudSyncSettings()
     }
 
     val backupLauncher = rememberLauncherForActivityResult(
@@ -109,6 +116,7 @@ fun BackupSettingsScreen(
     val googleRestoreSuccessMsg = stringResource(R.string.google_restore_success)
     val googleBackupErrorMsg = stringResource(R.string.google_backup_error)
     val googleAuthCancelledMsg = stringResource(R.string.google_auth_cancelled)
+    val cloudLinkSentMsg = stringResource(R.string.backend_sync_link_sent)
 
     val driveAuthLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -160,6 +168,14 @@ fun BackupSettingsScreen(
                 snackbarHostState.showSnackbar(googleRestoreSuccessMsg)
                 viewModel.resetBackupState()
             }
+            is BackupState.CloudMagicLinkSent -> {
+                snackbarHostState.showSnackbar(String.format(cloudLinkSentMsg, state.email))
+                viewModel.resetBackupState()
+            }
+            is BackupState.CloudError -> {
+                snackbarHostState.showSnackbar(state.message)
+                viewModel.resetBackupState()
+            }
             is BackupState.GoogleError -> {
                 snackbarHostState.showSnackbar(String.format(googleBackupErrorMsg, state.message))
                 viewModel.resetBackupState()
@@ -186,6 +202,13 @@ fun BackupSettingsScreen(
         BackupSettingsContent(
             modifier = Modifier.padding(innerPadding),
             googleDriveState = googleDriveState,
+            cloudSyncSettings = cloudSyncSettings,
+            onSetCloudSyncEnabled = viewModel::setCloudSyncEnabled,
+            onCloudSignOut = viewModel::signOutOfCloudSync,
+            onSendCloudMagicLink = viewModel::sendCloudMagicLink,
+            cloudConflicts = cloudConflicts,
+            onLoadCloudConflicts = viewModel::refreshCloudConflicts,
+            onResolveCloudConflict = viewModel::resolveCloudConflict,
             backupScheduleState = backupScheduleState,
             isCloudBusy = isCloudBusy,
             onLocalBackup = {
@@ -215,6 +238,13 @@ fun BackupSettingsScreen(
 fun BackupSettingsContent(
     modifier: Modifier = Modifier,
     googleDriveState: GoogleDriveAccountState = GoogleDriveAccountState(),
+    cloudSyncSettings: CloudSyncSettings = CloudSyncSettings(),
+    onSetCloudSyncEnabled: (Boolean) -> Unit = {},
+    onCloudSignOut: () -> Unit = {},
+    onSendCloudMagicLink: (String) -> Unit = {},
+    cloudConflicts: List<CloudConflictItem> = emptyList(),
+    onLoadCloudConflicts: () -> Unit = {},
+    onResolveCloudConflict: (String, String) -> Unit = { _, _ -> },
     backupScheduleState: BackupScheduleState = BackupScheduleState(),
     isCloudBusy: Boolean = false,
     onLocalBackup: () -> Unit = {},
@@ -226,6 +256,8 @@ fun BackupSettingsContent(
     onSetAutoBackupFrequency: (BackupFrequency) -> Unit = {},
     onSetAutoBackupWifiOnly: (Boolean) -> Unit = {}
 ) {
+    var cloudEmail by remember { mutableStateOf("") }
+    var showingConflicts by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -299,6 +331,51 @@ fun BackupSettingsContent(
                         Text(stringResource(R.string.restore_database))
                     }
                 }
+            }
+        }
+
+        NurseryCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.backend_sync_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = if (cloudSyncSettings.email.isNullOrBlank()) stringResource(R.string.backend_sync_subtitle) else stringResource(R.string.backend_sync_connected, cloudSyncSettings.email!!),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (cloudSyncSettings.email != null) {
+                        TextButton(onClick = onCloudSignOut) { Text(stringResource(R.string.backend_sync_sign_out)) }
+                        TextButton(onClick = { showingConflicts = true; onLoadCloudConflicts() }) {
+                            Text(stringResource(R.string.backend_sync_review_conflicts, cloudConflicts.size))
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = cloudEmail,
+                            onValueChange = { cloudEmail = it },
+                            label = { Text(stringResource(R.string.backend_sync_email_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = { onSendCloudMagicLink(cloudEmail) },
+                            enabled = cloudEmail.contains('@'),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.backend_sync_send_link)) }
+                    }
+                }
+                Switch(
+                    checked = cloudSyncSettings.enabled && cloudSyncSettings.accessToken != null,
+                    enabled = cloudSyncSettings.accessToken != null,
+                    onCheckedChange = onSetCloudSyncEnabled
+                )
             }
         }
 
@@ -468,6 +545,36 @@ fun BackupSettingsContent(
                     }
                 }
             }
+        }
+
+        val conflict = cloudConflicts.firstOrNull()
+        if (showingConflicts && conflict != null) {
+            AlertDialog(
+                onDismissRequest = { showingConflicts = false },
+                title = { Text(stringResource(R.string.backend_sync_conflict_title, conflict.kind)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.backend_sync_current_version, conflict.currentText))
+                        Text(stringResource(R.string.backend_sync_incoming_version, conflict.incomingText))
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { onResolveCloudConflict(conflict.id, "incoming") }) {
+                        Text(stringResource(R.string.backend_sync_keep_incoming))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveCloudConflict(conflict.id, "current") }) {
+                        Text(stringResource(R.string.backend_sync_keep_current))
+                    }
+                }
+            )
+        } else if (showingConflicts && cloudConflicts.isEmpty()) {
+            AlertDialog(
+                onDismissRequest = { showingConflicts = false },
+                title = { Text(stringResource(R.string.backend_sync_no_conflicts)) },
+                confirmButton = { TextButton(onClick = { showingConflicts = false }) { Text("OK") } }
+            )
         }
     }
 }

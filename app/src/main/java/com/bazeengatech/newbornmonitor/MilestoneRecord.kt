@@ -27,6 +27,12 @@ interface MilestoneRecordDao {
     @Query("SELECT * FROM newborn_milestone_records WHERE babyId = :babyId ORDER BY recordedAt DESC")
     fun getByBabyID(babyId: Int): Flow<List<MilestoneRecord>>
 
+    @Query("SELECT * FROM newborn_milestone_records WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Int): MilestoneRecord?
+
+    @Query("DELETE FROM newborn_milestone_records WHERE id = :id")
+    suspend fun deleteById(id: Int)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(record: MilestoneRecord)
 

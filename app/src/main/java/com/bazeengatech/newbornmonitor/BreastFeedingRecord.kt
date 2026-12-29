@@ -14,7 +14,9 @@ import java.time.LocalDateTime
 
 enum class BreastSide{
     LEFT,
-    RIGHT
+    RIGHT,
+    BOTH,
+    BOTTLE
 }
 
 @Entity(tableName = "newborn_breastfeeding_records")

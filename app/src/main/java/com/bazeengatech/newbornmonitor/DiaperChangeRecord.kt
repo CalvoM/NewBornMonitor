@@ -18,7 +18,8 @@ data class DiaperChangeRecord(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val babyId: Int,
     @ColumnInfo(name = "recordedAt") val recordedAt: LocalDateTime,
-    val notes: String? = null
+    val notes: String? = null,
+    @ColumnInfo(defaultValue = "'wet'") val kind: String = "wet"
 )
 
 fun normalizeDiaperNotes(raw: String?): String? =
@@ -46,6 +47,12 @@ fun formatDiaperWidgetSummary(
 interface DiaperChangeRecordDao {
     @Query("SELECT * FROM newborn_diaper_change_records WHERE babyId = :babyId ORDER BY recordedAt DESC")
     fun getByBabyID(babyId: Int): Flow<List<DiaperChangeRecord>>
+
+    @Query("SELECT * FROM newborn_diaper_change_records WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Int): DiaperChangeRecord?
+
+    @Query("DELETE FROM newborn_diaper_change_records WHERE id = :id")
+    suspend fun deleteById(id: Int)
 
     @Query("SELECT * FROM newborn_diaper_change_records WHERE babyId = :babyId ORDER BY recordedAt DESC LIMIT 1")
     suspend fun getLatestForBaby(babyId: Int): DiaperChangeRecord?

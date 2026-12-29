@@ -25,6 +25,23 @@
     <string name="drawer_day_mode_on">Day Mode</string>
     <string name="backup_settings_title">Backup &amp; Cloud</string>
     <string name="backup_settings_subtitle">Keep your baby\'s logs safe locally or in Google Drive.</string>
+    <string name="backend_sync_title">Optional web cloud sync</string>
+    <string name="backend_sync_subtitle">Your phone remains the primary copy. Sign in to share updates with the web portal.</string>
+    <string name="backend_sync_connected">Signed in as %s. Sync runs when online.</string>
+    <string name="backend_sync_sign_out">Sign out of web sync</string>
+    <string name="backend_sync_email_label">Email address</string>
+    <string name="backend_sync_send_link">Email me a sign-in link</string>
+    <string name="backend_sync_link_sent">A sign-in link was sent to %s.</string>
+    <string name="backend_sync_review_conflicts">Review sync conflicts (%1$d)</string>
+    <string name="backend_sync_conflict_title">Resolve %1$s conflict</string>
+    <string name="backend_sync_current_version">Current shared version: %1$s</string>
+    <string name="backend_sync_incoming_version">Incoming version: %1$s</string>
+    <string name="backend_sync_keep_incoming">Keep incoming</string>
+    <string name="backend_sync_keep_current">Keep current</string>
+    <string name="backend_sync_no_conflicts">No unresolved conflicts</string>
+    <string name="side_both_short">Both</string>
+    <string name="side_bottle_short">Bottle</string>
+    <string name="side_choose">Choose a side</string>
 
     <!-- Welcome -->
     <string name="welcome_headline">Welcome to your calm nursery</string>

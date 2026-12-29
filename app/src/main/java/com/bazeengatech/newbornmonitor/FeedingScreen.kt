@@ -211,12 +211,17 @@ fun FeedingScreenContent(
 
 @Composable
 private fun NextSideBanner(lastFeed: BreastFeedingRecord) {
-    val lastSideText = stringResource(
-        if (lastFeed.side == BreastSide.LEFT) R.string.side_left_short else R.string.side_right_short
-    )
-    val nextSideText = stringResource(
-        if (lastFeed.side == BreastSide.LEFT) R.string.side_right_short else R.string.side_left_short
-    )
+    val lastSideText = stringResource(when (lastFeed.side) {
+        BreastSide.LEFT -> R.string.side_left_short
+        BreastSide.RIGHT -> R.string.side_right_short
+        BreastSide.BOTH -> R.string.side_both_short
+        BreastSide.BOTTLE -> R.string.side_bottle_short
+    })
+    val nextSideText = stringResource(when (lastFeed.side) {
+        BreastSide.LEFT -> R.string.side_right_short
+        BreastSide.RIGHT -> R.string.side_left_short
+        BreastSide.BOTH, BreastSide.BOTTLE -> R.string.side_choose
+    })
 
     NurseryCard(
         modifier = Modifier

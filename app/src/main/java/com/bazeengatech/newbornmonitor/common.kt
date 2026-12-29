@@ -125,7 +125,7 @@ fun greetingForHour(hour: Int): String = when (hour) {
         MilestoneRecord::class,
         DiaperChangeRecord::class
     ],
-    version = 3
+    version = 4
 )
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
@@ -168,6 +168,12 @@ abstract class NewBornDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE newborn_diaper_change_records ADD COLUMN kind TEXT NOT NULL DEFAULT 'wet'")
+            }
+        }
+
         @Volatile
         private var Instance: NewBornDatabase? = null
 
@@ -180,7 +186,7 @@ abstract class NewBornDatabase : RoomDatabase() {
                     context.applicationContext,
                     NewBornDatabase::class.java, "newborn_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { Instance = it }

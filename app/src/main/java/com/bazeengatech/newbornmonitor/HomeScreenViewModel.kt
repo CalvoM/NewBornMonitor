@@ -25,7 +25,11 @@ data class HomeSummary(
     val diapersToday: Int = 0
 ) {
     val suggestedNextSide: BreastSide?
-        get() = lastFeedSide?.let { if (it == BreastSide.LEFT) BreastSide.RIGHT else BreastSide.LEFT }
+        get() = when (lastFeedSide) {
+            BreastSide.LEFT -> BreastSide.RIGHT
+            BreastSide.RIGHT -> BreastSide.LEFT
+            BreastSide.BOTH, BreastSide.BOTTLE, null -> null
+        }
 }
 
 class HomeScreenViewModel(

@@ -174,10 +174,11 @@ fun SideBadge(
     } else {
         MaterialTheme.colorScheme.onSecondaryContainer
     }
-    val label = if (isLeft) {
-        stringResource(R.string.side_left_short)
-    } else {
-        stringResource(R.string.side_right_short)
+    val label = when (side) {
+        BreastSide.LEFT -> stringResource(R.string.side_left_short)
+        BreastSide.RIGHT -> stringResource(R.string.side_right_short)
+        BreastSide.BOTH -> stringResource(R.string.side_both_short)
+        BreastSide.BOTTLE -> stringResource(R.string.side_bottle_short)
     }
 
     Surface(

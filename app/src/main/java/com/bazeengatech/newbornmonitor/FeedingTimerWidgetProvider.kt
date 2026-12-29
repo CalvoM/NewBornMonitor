@@ -69,6 +69,7 @@ class FeedingTimerWidgetProvider : AppWidgetProvider() {
             val suggestedSide = when (lastFeed?.side) {
                 BreastSide.LEFT -> BreastSide.RIGHT
                 BreastSide.RIGHT -> BreastSide.LEFT
+                BreastSide.BOTH, BreastSide.BOTTLE -> BreastSide.LEFT
                 null -> BreastSide.LEFT
             }
 

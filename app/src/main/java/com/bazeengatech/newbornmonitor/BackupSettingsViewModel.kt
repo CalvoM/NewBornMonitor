@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 sealed interface BackupState {
     object Idle : BackupState
@@ -20,6 +21,8 @@ sealed interface BackupState {
     data class GoogleConnected(val email: String?) : BackupState
     object GoogleBackupSuccess : BackupState
     object GoogleRestoreSuccess : BackupState
+    data class CloudMagicLinkSent(val email: String) : BackupState
+    data class CloudError(val message: String) : BackupState
     data class GoogleError(val message: String) : BackupState
     data class Error(val message: String) : BackupState
 }
@@ -29,6 +32,14 @@ enum class PendingDriveAction {
     BACKUP,
     RESTORE
 }
+
+data class CloudConflictItem(
+    val id: String,
+    val kind: String,
+    val externalId: String?,
+    val currentText: String,
+    val incomingText: String
+)
 
 class BackupSettingsViewModel(
     application: Application,
@@ -41,6 +52,95 @@ class BackupSettingsViewModel(
             ?: GoogleAccountManager(application)
 
     val googleDriveState: StateFlow<GoogleDriveAccountState> = googleAccountManager.accountState
+
+    private val _cloudSyncSettings = MutableStateFlow(CloudSyncPreferences.get(application))
+    val cloudSyncSettings: StateFlow<CloudSyncSettings> = _cloudSyncSettings.asStateFlow()
+    private val _cloudConflicts = MutableStateFlow<List<CloudConflictItem>>(emptyList())
+    val cloudConflicts: StateFlow<List<CloudConflictItem>> = _cloudConflicts.asStateFlow()
+
+    fun refreshCloudConflicts() {
+        viewModelScope.launch {
+            val settings = _cloudSyncSettings.value
+            val token = settings.accessToken ?: return@launch
+            runCatching { CloudSyncApi(settings.apiBaseUrl).conflicts(token) }
+                .onSuccess { rows ->
+                    _cloudConflicts.value = (0 until rows.length()).map { index ->
+                        val row = rows.getJSONObject(index)
+                        CloudConflictItem(row.getString("id"), row.optString("kind", "activity"), row.optString("externalId").ifBlank { null }, conflictDescription(row.optJSONObject("current")), conflictDescription(row.optJSONObject("incoming")))
+                    }
+                }
+                .onFailure { _backupState.value = BackupState.CloudError(it.message ?: "Could not load conflicts") }
+        }
+    }
+
+    fun resolveCloudConflict(id: String, choice: String) {
+        viewModelScope.launch {
+            val settings = _cloudSyncSettings.value
+            val token = settings.accessToken ?: return@launch
+            val conflict = _cloudConflicts.value.firstOrNull { it.id == id }
+            runCatching { CloudSyncApi(settings.apiBaseUrl).resolveConflict(token, id, choice) }
+                .onSuccess { response ->
+                    conflict?.externalId?.let { externalId ->
+                        if (choice == "current") CloudSyncPreferences.skipNextPush(getApplication(), externalId)
+                        else {
+                            val record = JSONObject()
+                            response.keys().asSequence().filterNot { it in setOf("id", "babyId", "version", "updatedAt", "externalId") }.forEach { key -> record.put(key, response.get(key)) }
+                            val previous = CloudSyncPreferences.recordState(getApplication(), externalId)
+                            CloudSyncPreferences.saveRecordState(getApplication(), externalId, CloudRecordSyncState(
+                                response.optInt("version", 1), record.toString(), record.toString(),
+                                previous?.localBabyId ?: 0, previous?.kind ?: "", previous?.localId ?: 0
+                            ))
+                        }
+                    }
+                    refreshCloudConflicts()
+                    BackendSyncScheduler.enqueue(getApplication())
+                }
+                .onFailure { _backupState.value = BackupState.CloudError(it.message ?: "Could not resolve conflict") }
+        }
+    }
+
+    private fun conflictDescription(value: JSONObject?): String {
+        if (value == null) return "Unavailable version"
+        if (value.optBoolean("deleted")) return "This version deletes the record."
+        val record = value.optJSONObject("record") ?: return "Record data unavailable"
+        return listOf("title", "side", "kind", "startTime", "recordedAt", "description")
+            .mapNotNull { key -> record.optString(key).takeIf(String::isNotBlank) }
+            .joinToString(" · ").ifBlank { "Updated record" }
+    }
+
+    fun sendCloudMagicLink(email: String) {
+        viewModelScope.launch {
+            runCatching { CloudSyncApi(_cloudSyncSettings.value.apiBaseUrl).sendMagicLink(email.trim()) }
+                .onSuccess { _backupState.value = BackupState.CloudMagicLinkSent(email.trim()) }
+                .onFailure { _backupState.value = BackupState.CloudError(it.message ?: "Could not send sign-in link") }
+        }
+    }
+
+    fun setCloudSyncEnabled(enabled: Boolean) {
+        CloudSyncPreferences.setEnabled(getApplication(), enabled)
+        _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+        if (enabled && _cloudSyncSettings.value.accessToken != null) {
+            BackendSyncScheduler.enqueue(getApplication())
+        } else {
+            BackendSyncScheduler.cancel(getApplication())
+        }
+    }
+
+    fun signOutOfCloudSync() {
+        viewModelScope.launch {
+            val settings = _cloudSyncSettings.value
+            runCatching {
+                settings.accessToken?.let { CloudSyncApi(settings.apiBaseUrl).signOut(it) }
+            }
+            CloudSyncPreferences.clearSession(getApplication())
+            _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+            BackendSyncScheduler.cancel(getApplication())
+        }
+    }
+
+    fun refreshCloudSyncSettings() {
+        _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+    }
 
     private val _backupScheduleState =
         MutableStateFlow(BackupSchedulePreferences.getState(application))

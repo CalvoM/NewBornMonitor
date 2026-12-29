@@ -6,6 +6,13 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val webApiBaseUrlProperty = providers.gradleProperty("WEB_API_BASE_URL")
+val configuredWebApiBaseUrl = webApiBaseUrlProperty
+    .orElse("http://10.0.2.2:8000")
+    .get()
+    .trim()
+    .trimEnd('/')
+
 android {
     namespace = "com.bazeengatech.newbornmonitor"
     compileSdk = 35
@@ -18,6 +25,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField(
+            "String",
+            "WEB_API_BASE_URL",
+            "\"$configuredWebApiBaseUrl\""
+        )
     }
 
     buildTypes {
@@ -38,6 +50,17 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+}
+
+tasks.configureEach {
+    if (name.matches(Regex("(assemble|bundle).*Release"))) {
+        doFirst {
+            check(webApiBaseUrlProperty.isPresent) {
+                "Set WEB_API_BASE_URL when building a release APK, for example -PWEB_API_BASE_URL=https://api.example.com"
+            }
+        }
     }
 }
 
