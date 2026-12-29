@@ -270,6 +270,7 @@ fun HomeScreen(
                     }
                 },
                 onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+                onExtendActiveTimer = { StopWatchService.extendSession(context) },
                 onRecordFeeding = {
                     if (activeSession.isMatching(TimerSessionType.FEEDING, baby.id)) {
                         onOpenActiveTimer(activeSession)
@@ -361,6 +362,7 @@ fun HomeScreenContent(
     onOpenSwitcher: () -> Unit = {},
     onOpenActiveTimer: () -> Unit = {},
     onToggleActivePause: () -> Unit = {},
+    onExtendActiveTimer: () -> Unit = {},
     onStopActiveTimer: () -> Unit = {},
     onRecordFeeding: () -> Unit,
     onRecordSleeping: () -> Unit,
@@ -403,6 +405,7 @@ fun HomeScreenContent(
                 session = activeSession,
                 onOpen = onOpenActiveTimer,
                 onTogglePause = onToggleActivePause,
+                onExtend = onExtendActiveTimer,
                 onStopAndSave = onStopActiveTimer
             )
         }
@@ -425,10 +428,25 @@ fun HomeScreenContent(
         // Primary One-Handed Actions (Breastfeed + Sleep)
         val feedIsActive = activeSession.isMatching(TimerSessionType.FEEDING, activeBaby.id)
         val feedSubtitle = if (feedIsActive) {
-            stringResource(
-                if (activeSession.isRunning) R.string.timer_active_subtitle_running else R.string.timer_active_subtitle_paused,
-                activeSession.elapsedSeconds.formatTime()
-            )
+            when {
+                activeSession.isCompleted -> stringResource(R.string.timer_active_subtitle_completed)
+                activeSession.isCountdown && activeSession.isRunning -> stringResource(
+                    R.string.timer_active_subtitle_countdown_running,
+                    activeSession.displaySeconds.formatTime()
+                )
+                activeSession.isCountdown -> stringResource(
+                    R.string.timer_active_subtitle_countdown_paused,
+                    activeSession.displaySeconds.formatTime()
+                )
+                activeSession.isRunning -> stringResource(
+                    R.string.timer_active_subtitle_running,
+                    activeSession.elapsedSeconds.formatTime()
+                )
+                else -> stringResource(
+                    R.string.timer_active_subtitle_paused,
+                    activeSession.elapsedSeconds.formatTime()
+                )
+            }
         } else {
             stringResource(R.string.home_action_feed_sub)
         }
@@ -444,10 +462,25 @@ fun HomeScreenContent(
 
         val sleepIsActive = activeSession.isMatching(TimerSessionType.SLEEPING, activeBaby.id)
         val sleepSubtitle = if (sleepIsActive) {
-            stringResource(
-                if (activeSession.isRunning) R.string.timer_active_subtitle_running else R.string.timer_active_subtitle_paused,
-                activeSession.elapsedSeconds.formatTime()
-            )
+            when {
+                activeSession.isCompleted -> stringResource(R.string.timer_active_subtitle_completed)
+                activeSession.isCountdown && activeSession.isRunning -> stringResource(
+                    R.string.timer_active_subtitle_countdown_running,
+                    activeSession.displaySeconds.formatTime()
+                )
+                activeSession.isCountdown -> stringResource(
+                    R.string.timer_active_subtitle_countdown_paused,
+                    activeSession.displaySeconds.formatTime()
+                )
+                activeSession.isRunning -> stringResource(
+                    R.string.timer_active_subtitle_running,
+                    activeSession.elapsedSeconds.formatTime()
+                )
+                else -> stringResource(
+                    R.string.timer_active_subtitle_paused,
+                    activeSession.elapsedSeconds.formatTime()
+                )
+            }
         } else {
             stringResource(R.string.home_action_sleep_sub)
         }

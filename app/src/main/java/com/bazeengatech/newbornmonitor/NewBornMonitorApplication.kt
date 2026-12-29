@@ -44,6 +44,7 @@ class NewBornMonitorApplication : Application() {
         container = AppDataContainer(this)
         StopWatchService.hydrateFromPrefs(this)
         createNotificationChannel()
+        TimerWidgetHelper.pushGeneratedPreviewsIfNeeded(this)
     }
 
     private fun createNotificationChannel() {
@@ -56,6 +57,15 @@ class NewBornMonitorApplication : Application() {
             ).apply {
                 description = "Notifications for running timer"
             }
+            val timerAlertChannel = NotificationChannel(
+                TIMER_ALERT_CHANNEL_ID,
+                getString(R.string.timer_alert_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.timer_alert_channel_desc)
+                enableVibration(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
             val backupChannel = NotificationChannel(
                 BACKUP_CHANNEL_ID,
                 getString(R.string.auto_backup_notif_channel_name),
@@ -64,12 +74,14 @@ class NewBornMonitorApplication : Application() {
                 description = getString(R.string.auto_backup_notif_channel_desc)
             }
             notificationManager?.createNotificationChannel(timerChannel)
+            notificationManager?.createNotificationChannel(timerAlertChannel)
             notificationManager?.createNotificationChannel(backupChannel)
         }
     }
 
     companion object {
         const val TIMER_CHANNEL_ID = "timer_channel"
+        const val TIMER_ALERT_CHANNEL_ID = "timer_complete_channel"
         const val BACKUP_CHANNEL_ID = "backup_alerts_channel"
     }
 }

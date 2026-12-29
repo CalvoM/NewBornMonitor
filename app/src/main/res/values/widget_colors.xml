@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_diaper_bg">#FFF6F3EC</color>
-    <color name="widget_diaper_border">#FFD6D2C9</color>
-    <color name="widget_diaper_title">#FF1D201E</color>
-    <color name="widget_diaper_subtitle">#FF474A44</color>
-    <color name="widget_diaper_accent">#FF945E4C</color>
+    <!-- Diaper Change Widget (Warm Terracotta / Blush - Day) -->
+    <color name="widget_diaper_bg">#FFFCF6F3</color>
+    <color name="widget_diaper_border">#FFE3CFC5</color>
+    <color name="widget_diaper_hero_bg">#FFF7E9E2</color>
+    <color name="widget_diaper_title">#FF2F140B</color>
+    <color name="widget_diaper_subtitle">#FF634237</color>
+    <color name="widget_diaper_hero_text">#FF3A150A</color>
+    <color name="widget_diaper_accent">#FF8A5240</color>
     <color name="widget_diaper_on_accent">#FFFFFFFF</color>
     <color name="widget_diaper_chip_bg">#FFFFDFD3</color>
     <color name="widget_diaper_chip_text">#FF3A150A</color>
-    <color name="widget_diaper_icon_bg">#28945E4C</color>
+    <color name="widget_diaper_icon_bg">#FFFFDFD3</color>
+    <color name="widget_diaper_ripple_light">#33FFFFFF</color>
+    <color name="widget_diaper_ripple_dark">#228A5240</color>
 </resources>

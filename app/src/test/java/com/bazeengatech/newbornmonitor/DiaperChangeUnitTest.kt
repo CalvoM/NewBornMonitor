@@ -50,4 +50,11 @@ class DiaperChangeUnitTest {
             formatDiaperWidgetSummary(yesterday, 0, now)
         )
     }
+
+    @Test
+    fun formatDiaperHeroCount_handlesZeroPositiveAndJustLogged() {
+        assertEquals("0 today", TimerWidgetHelper.formatDiaperHeroCount(0, justLogged = false))
+        assertEquals("4 today", TimerWidgetHelper.formatDiaperHeroCount(4, justLogged = false))
+        assertEquals("Logged!", TimerWidgetHelper.formatDiaperHeroCount(5, justLogged = true))
+    }
 }

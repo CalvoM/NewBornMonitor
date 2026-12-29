@@ -129,6 +129,7 @@ fun SleepingScreen(
                 }
             },
             onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+            onExtendActiveTimer = { StopWatchService.extendSession(context) },
             onStartSleep = onStartSleep
         )
     }
@@ -141,6 +142,7 @@ fun SleepingScreenContent(
     activeSession: ActiveTimerSnapshot? = null,
     onOpenActiveTimer: () -> Unit = {},
     onToggleActivePause: () -> Unit = {},
+    onExtendActiveTimer: () -> Unit = {},
     onStopActiveTimer: () -> Unit = {},
     onStartSleep: () -> Unit = {}
 ) {
@@ -173,6 +175,7 @@ fun SleepingScreenContent(
                         session = session,
                         onOpen = onOpenActiveTimer,
                         onTogglePause = onToggleActivePause,
+                        onExtend = onExtendActiveTimer,
                         onStopAndSave = onStopActiveTimer
                     )
                 }

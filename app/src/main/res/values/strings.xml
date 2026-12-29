@@ -220,4 +220,54 @@
     <string name="sleep_widget_active_title">%s • Sleeping</string>
     <string name="sleep_widget_idle_hint">Tap to start sleep timer</string>
     <string name="sleep_widget_today_summary">Today: %s</string>
+
+    <!-- Countdown Timer Mode -->
+    <string name="timer_mode_stopwatch">Stopwatch</string>
+    <string name="timer_mode_countdown">Countdown</string>
+    <string name="timer_set_duration_label">Allocated time</string>
+    <string name="timer_custom_chip">Custom</string>
+    <string name="timer_custom_sheet_title">Set Countdown Time</string>
+    <string name="timer_hours_label">Hours</string>
+    <string name="timer_minutes_label">Minutes</string>
+    <string name="timer_set_button">Set Timer</string>
+    <string name="timer_decrease_cd">Decrease</string>
+    <string name="timer_increase_cd">Increase</string>
+    <string name="timer_start_nursing_countdown">Start %s Nursing</string>
+    <string name="timer_start_sleep_countdown">Start %s Sleep</string>
+    <string name="timer_remaining_caption">of %1$s • %2$s elapsed</string>
+    <string name="timer_counting_down_label">Counting down • %s</string>
+    <string name="timer_left_format">%s left</string>
+    <string name="timer_paused_left_format">Paused • %s left</string>
+    <string name="timer_times_up">Time\'s up!</string>
+    <string name="timer_extend_5m">+5 min</string>
+    <string name="timer_extend_5m_short">+5m</string>
+    <string name="timer_alert_channel_name">Timer Complete Alerts</string>
+    <string name="timer_alert_channel_desc">Gentle alert when a feeding or sleep countdown finishes</string>
+    <string name="timer_complete_alert_body">Allocated %s timer finished. Tap +5 min or Stop &amp; Save.</string>
+    <string name="timer_widget_countdown_subtitle">%s timer</string>
+    <string name="timer_widget_countdown_last_subtitle">%1$s timer • Last: %2$s</string>
+    <string name="timer_active_subtitle_completed">Time\'s up! • Tap to finish</string>
+    <string name="timer_active_subtitle_countdown_running">%s left • Tap to open</string>
+    <string name="timer_active_subtitle_countdown_paused">Paused • %s left</string>
+
+    <!-- Redesigned Widget Strings -->
+    <string name="widget_status_live">LIVE</string>
+    <string name="widget_status_paused">PAUSED</string>
+    <string name="widget_status_done">DONE</string>
+    <string name="widget_status_ready">READY</string>
+    <string name="widget_diaper_hero_count">%d today</string>
+    <string name="widget_diaper_hero_zero">0 today</string>
+    <string name="widget_diaper_hero_logged">Logged!</string>
+    <string name="widget_diaper_last_format">Last changed %s</string>
+    <string name="widget_diaper_log_short">Log</string>
+    <string name="widget_diaper_add_note_full">Add Note</string>
+    <string name="widget_preview_baby_diapers">Maya • Diapers</string>
+    <string name="widget_preview_diaper_hero">4 today</string>
+    <string name="widget_preview_diaper_sub">Last changed 2:14 PM</string>
+    <string name="widget_preview_baby_nursing">Maya • Nursing</string>
+    <string name="widget_preview_nursing_hero">12:34</string>
+    <string name="widget_preview_nursing_sub">Left • 20m timer</string>
+    <string name="widget_preview_baby_sleep">Maya • Sleep</string>
+    <string name="widget_preview_sleep_hero">3h 45m</string>
+    <string name="widget_preview_sleep_sub">1h timer • Today</string>
 </resources>

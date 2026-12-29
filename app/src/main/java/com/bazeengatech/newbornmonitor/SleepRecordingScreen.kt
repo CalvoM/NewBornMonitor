@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -43,12 +45,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
 import com.bazeengatech.newbornmonitor.ui.components.PulsingStatusBadge
+import com.bazeengatech.newbornmonitor.ui.components.TimerModeDurationPicker
 import com.bazeengatech.newbornmonitor.ui.theme.CompactTimerTextStyle
 import com.bazeengatech.newbornmonitor.ui.theme.LocalNurseryColors
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
@@ -91,6 +97,12 @@ fun SleepRecordingScreen(
         babyName = NewBornDatabase.getDB(context).babyDao().getByID(babyID)?.name
     }
 
+    val initialDefaults = remember(context) {
+        TimerDefaultsPreferences.load(context, TimerSessionType.SLEEPING)
+    }
+    var selectedMode by rememberSaveable { mutableStateOf(initialDefaults.mode) }
+    var selectedMinutes by rememberSaveable { mutableIntStateOf(initialDefaults.durationMinutes) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
@@ -117,19 +129,45 @@ fun SleepRecordingScreen(
     ) { innerPadding ->
         SleepRecordingScreenContent(
             modifier = Modifier.padding(innerPadding),
-            timerValue = if (isThisSessionActive) activeSession.elapsedSeconds else 0L,
+            timerValue = if (isThisSessionActive) activeSession.displaySeconds else 0L,
+            elapsedSeconds = if (isThisSessionActive) activeSession.elapsedSeconds else 0L,
+            targetDurationSeconds = if (isThisSessionActive) activeSession.targetDurationSeconds else null,
+            progressFraction = if (isThisSessionActive) activeSession.progressFraction else null,
             isTimerRunning = isThisSessionActive && activeSession.isRunning,
             isTimerPaused = isThisSessionActive && activeSession.isPaused,
+            isTimerCompleted = isThisSessionActive && activeSession.isCompleted,
             hasActiveSession = isThisSessionActive,
             conflictingSession = activeSession.takeIf { hasConflictingSession },
+            selectedMode = selectedMode,
+            selectedMinutes = selectedMinutes,
+            onModeChange = { nextMode ->
+                selectedMode = nextMode
+                TimerDefaultsPreferences.save(context, TimerSessionType.SLEEPING, nextMode, selectedMinutes)
+            },
+            onDurationChange = { nextMinutes ->
+                selectedMinutes = nextMinutes
+                TimerDefaultsPreferences.save(context, TimerSessionType.SLEEPING, selectedMode, nextMinutes)
+            },
             onOpenConflictingTimer = { onOpenConflictingTimer(activeSession) },
             onStopConflictingTimer = { StopWatchService.stopAndSaveSession(context) },
             onStart = {
+                TimerDefaultsPreferences.save(
+                    context,
+                    TimerSessionType.SLEEPING,
+                    selectedMode,
+                    selectedMinutes
+                )
                 StopWatchService.startSession(
                     context = context,
                     sessionType = TimerSessionType.SLEEPING,
                     babyId = babyID,
-                    babyName = babyName
+                    babyName = babyName,
+                    mode = selectedMode,
+                    targetDurationSeconds = if (selectedMode == TimerMode.COUNTDOWN) {
+                        selectedMinutes * 60L
+                    } else {
+                        null
+                    }
                 )
                 requestNotificationPermissionIfNeeded()
             },
@@ -140,12 +178,9 @@ fun SleepRecordingScreen(
                     StopWatchService.resumeSession(context)
                 }
             },
-            onStopAndSave = {
-                StopWatchService.stopAndSaveSession(context)
-            },
-            onReset = {
-                StopWatchService.discardSession(context)
-            }
+            onExtend = { StopWatchService.extendSession(context) },
+            onStopAndSave = { StopWatchService.stopAndSaveSession(context) },
+            onReset = { StopWatchService.discardSession(context) }
         )
     }
 }
@@ -154,22 +189,37 @@ fun SleepRecordingScreen(
 fun SleepRecordingScreenContent(
     modifier: Modifier = Modifier,
     timerValue: Long = 0L,
+    elapsedSeconds: Long = 0L,
+    targetDurationSeconds: Long? = null,
+    progressFraction: Float? = null,
     isTimerRunning: Boolean = false,
     isTimerPaused: Boolean = false,
+    isTimerCompleted: Boolean = false,
     hasActiveSession: Boolean = false,
     conflictingSession: ActiveTimerSnapshot? = null,
+    selectedMode: TimerMode = TimerMode.STOPWATCH,
+    selectedMinutes: Int = DEFAULT_SLEEP_COUNTDOWN_MINUTES,
+    onModeChange: (TimerMode) -> Unit = {},
+    onDurationChange: (Int) -> Unit = {},
     onOpenConflictingTimer: () -> Unit = {},
     onStopConflictingTimer: () -> Unit = {},
     onStart: () -> Unit = {},
     onTogglePause: () -> Unit = {},
+    onExtend: () -> Unit = {},
     onStopAndSave: () -> Unit = {},
     onReset: () -> Unit = {}
 ) {
     val nurseryColors = LocalNurseryColors.current
     val statusText = when {
+        isTimerCompleted -> stringResource(R.string.timer_times_up)
         isTimerRunning -> stringResource(R.string.sleep_timer_active)
         isTimerPaused -> stringResource(R.string.timer_paused_label)
         else -> stringResource(R.string.sleep_timer_ready)
+    }
+    val activeAccent = if (isTimerCompleted) {
+        MaterialTheme.colorScheme.tertiary
+    } else {
+        nurseryColors.sleepAccent
     }
 
     Column(
@@ -178,7 +228,6 @@ fun SleepRecordingScreenContent(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Scrollable Stopwatch Dial Section
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -186,7 +235,7 @@ fun SleepRecordingScreenContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
         ) {
             conflictingSession?.let { other ->
                 TimerConflictCard(
@@ -198,14 +247,14 @@ fun SleepRecordingScreenContent(
 
             PulsingStatusBadge(
                 text = statusText,
-                isActive = isTimerRunning,
-                activeColor = nurseryColors.sleepAccent
+                isActive = isTimerRunning || isTimerCompleted,
+                activeColor = activeAccent
             )
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 280.dp)
+                    .widthIn(max = 260.dp)
                     .aspectRatio(1024f / 1536f),
                 contentAlignment = Alignment.Center
             ) {
@@ -222,6 +271,31 @@ fun SleepRecordingScreenContent(
                     color = dialFaceInk,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.26f))
+                )
+            }
+
+            if (targetDurationSeconds != null && targetDurationSeconds > 0L) {
+                Text(
+                    text = stringResource(
+                        R.string.timer_remaining_caption,
+                        formatDurationPreset((targetDurationSeconds / 60L).toInt()),
+                        elapsedSeconds.formatTime()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            progressFraction?.let { progress ->
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 240.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = activeAccent,
+                    trackColor = activeAccent.copy(alpha = 0.16f)
                 )
             }
 
@@ -251,10 +325,31 @@ fun SleepRecordingScreenContent(
                     .fillMaxWidth()
                     .wrapContentWidth(Alignment.CenterHorizontally)
                     .widthIn(max = 560.dp)
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (!hasActiveSession && conflictingSession == null) {
+                    TimerModeDurationPicker(
+                        mode = selectedMode,
+                        selectedMinutes = selectedMinutes,
+                        presetsMinutes = SLEEP_COUNTDOWN_PRESETS_MINUTES,
+                        accentColor = nurseryColors.sleepAccent,
+                        containerColor = nurseryColors.sleepContainer,
+                        contentColor = nurseryColors.onSleepContainer,
+                        onModeChange = onModeChange,
+                        onDurationChange = onDurationChange
+                    )
+                }
+
                 if (!hasActiveSession) {
+                    val startLabel = if (selectedMode == TimerMode.COUNTDOWN) {
+                        stringResource(
+                            R.string.timer_start_sleep_countdown,
+                            formatDurationPreset(selectedMinutes)
+                        )
+                    } else {
+                        stringResource(R.string.start_sleep)
+                    }
                     Button(
                         onClick = onStart,
                         enabled = conflictingSession == null,
@@ -270,7 +365,7 @@ fun SleepRecordingScreenContent(
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.start_sleep),
+                            text = startLabel,
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -279,28 +374,49 @@ fun SleepRecordingScreenContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = onTogglePause,
-                            modifier = Modifier
-                                .weight(0.46f)
-                                .height(58.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (isTimerRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(
-                                    if (isTimerRunning) R.string.timer_pause else R.string.timer_resume
-                                ),
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                        if (isTimerCompleted) {
+                            OutlinedButton(
+                                onClick = onExtend,
+                                modifier = Modifier
+                                    .weight(0.46f)
+                                    .height(58.dp),
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.timer_extend_5m),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onTogglePause,
+                                modifier = Modifier
+                                    .weight(0.46f)
+                                    .height(58.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (isTimerRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (isTimerRunning) R.string.timer_pause else R.string.timer_resume
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
                         }
                         Button(
                             onClick = onStopAndSave,
@@ -344,28 +460,31 @@ fun SleepRecordingScreenContent(
     }
 }
 
-@Preview(name = "Sleep Timer Idle (Day)", showSystemUi = true)
+@Preview(name = "Sleep Countdown Idle (Day)", showSystemUi = true)
 @Composable
 private fun SleepRecordingIdlePreview() {
     NewbornMonitorTheme(darkTheme = false) {
         Scaffold(topBar = { NurseryTopAppBar(title = "Sleep Timer", onNavigateBack = {}) }) { padding ->
             SleepRecordingScreenContent(
                 modifier = Modifier.padding(padding),
-                timerValue = 0L,
-                isTimerRunning = false
+                selectedMode = TimerMode.COUNTDOWN,
+                selectedMinutes = 90
             )
         }
     }
 }
 
-@Preview(name = "Sleep Timer Active (3 AM Night)", showSystemUi = true)
+@Preview(name = "Sleep Countdown Active (3 AM Night)", showSystemUi = true)
 @Composable
 private fun SleepRecordingActiveDarkPreview() {
     NewbornMonitorTheme(darkTheme = true) {
         Scaffold(topBar = { NurseryTopAppBar(title = "Sleep Timer", onNavigateBack = {}) }) { padding ->
             SleepRecordingScreenContent(
                 modifier = Modifier.padding(padding),
-                timerValue = 4235L,
+                timerValue = 2700L,
+                elapsedSeconds = 900L,
+                targetDurationSeconds = 3600L,
+                progressFraction = 0.25f,
                 isTimerRunning = true,
                 hasActiveSession = true
             )

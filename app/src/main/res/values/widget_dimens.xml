@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_outer_padding">12dp</dimen>
+    <dimen name="widget_compact_padding">10dp</dimen>
+    <dimen name="widget_section_gap">8dp</dimen>
+    <dimen name="widget_button_height">48dp</dimen>
+    <dimen name="widget_button_gap">8dp</dimen>
+    <dimen name="widget_hero_padding_h">12dp</dimen>
+    <dimen name="widget_hero_padding_v">8dp</dimen>
+    <dimen name="widget_icon_container">32dp</dimen>
+    <dimen name="widget_icon_size">18dp</dimen>
+    <dimen name="widget_hero_text_size">26sp</dimen>
+    <dimen name="widget_compact_hero_text_size">20sp</dimen>
+    <dimen name="widget_title_text_size">13sp</dimen>
+    <dimen name="widget_subtitle_text_size">12sp</dimen>
+    <dimen name="widget_pill_text_size">11sp</dimen>
+</resources>

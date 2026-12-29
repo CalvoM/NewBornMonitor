@@ -131,6 +131,7 @@ fun FeedingScreen(
                 }
             },
             onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+            onExtendActiveTimer = { StopWatchService.extendSession(context) },
             onStartFeeding = onStartFeeding
         )
     }
@@ -144,6 +145,7 @@ fun FeedingScreenContent(
     activeSession: ActiveTimerSnapshot? = null,
     onOpenActiveTimer: () -> Unit = {},
     onToggleActivePause: () -> Unit = {},
+    onExtendActiveTimer: () -> Unit = {},
     onStopActiveTimer: () -> Unit = {},
     onStartFeeding: () -> Unit = {}
 ) {
@@ -174,6 +176,7 @@ fun FeedingScreenContent(
                         session = session,
                         onOpen = onOpenActiveTimer,
                         onTogglePause = onToggleActivePause,
+                        onExtend = onExtendActiveTimer,
                         onStopAndSave = onStopActiveTimer
                     )
                 }

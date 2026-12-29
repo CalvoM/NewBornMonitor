@@ -1,26 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Feeding Widget (Warm Sage Green) -->
-    <color name="widget_feed_bg">#FFF0F6F2</color>
+    <!-- Feeding Widget (Warm Sage Green - Day) -->
+    <color name="widget_feed_bg">#FFF4F9F6</color>
     <color name="widget_feed_border">#FFC6D9CE</color>
+    <color name="widget_feed_hero_bg">#FFE3F0E8</color>
     <color name="widget_feed_title">#FF0A2418</color>
-    <color name="widget_feed_subtitle">#FF3D5247</color>
-    <color name="widget_feed_accent">#FF4A6B5B</color>
+    <color name="widget_feed_subtitle">#FF355042</color>
+    <color name="widget_feed_hero_text">#FF1B3A2B</color>
+    <color name="widget_feed_accent">#FF3F6150</color>
     <color name="widget_feed_on_accent">#FFFFFFFF</color>
     <color name="widget_feed_chip_bg">#FFD2EADC</color>
     <color name="widget_feed_chip_text">#FF0A2418</color>
     <color name="widget_feed_stop_bg">#FFF9DEDC</color>
     <color name="widget_feed_stop_text">#FF8C1D18</color>
+    <color name="widget_feed_done_bg">#FFFDE5B9</color>
+    <color name="widget_feed_done_text">#FF402D09</color>
+    <color name="widget_feed_progress_track">#2E3F6150</color>
+    <color name="widget_feed_ripple_light">#33FFFFFF</color>
+    <color name="widget_feed_ripple_dark">#223F6150</color>
 
-    <!-- Sleep Widget (Calm Sky Blue) -->
-    <color name="widget_sleep_bg">#FFEEF4F8</color>
+    <!-- Sleep Widget (Calm Sky Blue - Day) -->
+    <color name="widget_sleep_bg">#FFF2F7FA</color>
     <color name="widget_sleep_border">#FFC3D6E2</color>
+    <color name="widget_sleep_hero_bg">#FFE0EDF5</color>
     <color name="widget_sleep_title">#FF0E2938</color>
-    <color name="widget_sleep_subtitle">#FF3E5563</color>
-    <color name="widget_sleep_accent">#FF456478</color>
+    <color name="widget_sleep_subtitle">#FF364E5D</color>
+    <color name="widget_sleep_hero_text">#FF123447</color>
+    <color name="widget_sleep_accent">#FF3D5C70</color>
     <color name="widget_sleep_on_accent">#FFFFFFFF</color>
     <color name="widget_sleep_chip_bg">#FFD5E6F0</color>
     <color name="widget_sleep_chip_text">#FF0E2938</color>
     <color name="widget_sleep_stop_bg">#FFF9DEDC</color>
     <color name="widget_sleep_stop_text">#FF8C1D18</color>
+    <color name="widget_sleep_done_bg">#FFFDE5B9</color>
+    <color name="widget_sleep_done_text">#FF402D09</color>
+    <color name="widget_sleep_progress_track">#2E3D5C70</color>
+    <color name="widget_sleep_ripple_light">#33FFFFFF</color>
+    <color name="widget_sleep_ripple_dark">#223D5C70</color>
+
+    <color name="widget_stop_ripple">#288C1D18</color>
 </resources>

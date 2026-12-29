@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.LayoutRes
 import com.bazeengatech.newbornmonitor.ui.theme.ActiveBabyPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,80 +119,155 @@ class DiaperChangeWidgetProvider : AppWidgetProvider() {
             } ?: 0
 
             for (widgetId in appWidgetIds) {
-                val views = RemoteViews(context.packageName, R.layout.widget_diaper_change)
-
-                if (baby == null) {
-                    views.setTextViewText(
-                        R.id.widget_title,
-                        context.getString(R.string.diaper_screen_title)
-                    )
-                    views.setTextViewText(
-                        R.id.widget_summary,
-                        context.getString(R.string.diaper_widget_open_to_setup)
-                    )
-                    val openAppPi = buildOpenAppPendingIntent(
-                        context = context,
-                        requestCode = widgetId,
-                        babyId = -1,
-                        editRecordId = -1
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_header, openAppPi)
-                    views.setOnClickPendingIntent(R.id.widget_log_button, openAppPi)
-                    views.setOnClickPendingIntent(R.id.widget_note_button, openAppPi)
-                    views.setTextViewText(
-                        R.id.widget_log_button,
-                        context.getString(R.string.diaper_widget_open_app)
-                    )
-                } else {
-                    views.setTextViewText(
-                        R.id.widget_title,
-                        context.getString(R.string.diaper_widget_title_format, baby.name)
-                    )
-                    val summaryText = if (justLoggedAt != null) {
-                        context.getString(
-                            R.string.diaper_widget_logged_just_now,
-                            formatClockTime(justLoggedAt),
-                            todayCount
-                        )
-                    } else {
-                        formatDiaperWidgetSummary(latestRecord, todayCount)
-                    }
-                    views.setTextViewText(R.id.widget_summary, summaryText)
-                    views.setTextViewText(
-                        R.id.widget_log_button,
-                        context.getString(R.string.diaper_widget_log_now)
-                    )
-
-                    val logIntent = Intent(context, DiaperChangeWidgetProvider::class.java).apply {
-                        action = ACTION_LOG_DIAPER_CHANGE
-                    }
-                    val logPendingIntent = PendingIntent.getBroadcast(
-                        context,
-                        widgetId * 10 + 1,
-                        logIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_log_button, logPendingIntent)
-
-                    val openDiaperIntent = buildOpenAppPendingIntent(
-                        context = context,
-                        requestCode = widgetId * 10 + 2,
-                        babyId = baby.id,
-                        editRecordId = -1
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_header, openDiaperIntent)
-
-                    val addNoteIntent = buildOpenAppPendingIntent(
-                        context = context,
-                        requestCode = widgetId * 10 + 3,
-                        babyId = baby.id,
-                        editRecordId = latestRecord?.id ?: -1
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_note_button, addNoteIntent)
-                }
-
-                appWidgetManager.updateAppWidget(widgetId, views)
+                val compact = bindLayout(
+                    context = context,
+                    layoutRes = R.layout.widget_diaper_change_compact,
+                    widgetId = widgetId,
+                    baby = baby,
+                    latestRecord = latestRecord,
+                    todayCount = todayCount,
+                    justLoggedAt = justLoggedAt,
+                    isCompact = true,
+                    isWide = false
+                )
+                val medium = bindLayout(
+                    context = context,
+                    layoutRes = R.layout.widget_diaper_change,
+                    widgetId = widgetId,
+                    baby = baby,
+                    latestRecord = latestRecord,
+                    todayCount = todayCount,
+                    justLoggedAt = justLoggedAt,
+                    isCompact = false,
+                    isWide = false
+                )
+                val wide = bindLayout(
+                    context = context,
+                    layoutRes = R.layout.widget_diaper_change_wide,
+                    widgetId = widgetId,
+                    baby = baby,
+                    latestRecord = latestRecord,
+                    todayCount = todayCount,
+                    justLoggedAt = justLoggedAt,
+                    isCompact = false,
+                    isWide = true
+                )
+                val responsive = TimerWidgetHelper.buildResponsiveRemoteViews(compact, medium, wide)
+                appWidgetManager.updateAppWidget(widgetId, responsive)
             }
+        }
+
+        private fun bindLayout(
+            context: Context,
+            @LayoutRes layoutRes: Int,
+            widgetId: Int,
+            baby: Baby?,
+            latestRecord: DiaperChangeRecord?,
+            todayCount: Int,
+            justLoggedAt: LocalDateTime?,
+            isCompact: Boolean,
+            isWide: Boolean
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, layoutRes)
+
+            if (baby == null) {
+                val openAppPi = buildOpenAppPendingIntent(context, widgetId, -1, -1)
+                if (!isCompact) {
+                    views.setTextViewText(R.id.widget_title, context.getString(R.string.diaper_screen_title))
+                    views.setTextViewText(R.id.widget_summary, context.getString(R.string.diaper_widget_open_to_setup))
+                    views.setViewVisibility(R.id.widget_note_button, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_note_button, View.GONE)
+                }
+                views.setTextViewText(R.id.widget_hero_value, context.getString(R.string.diaper_screen_title))
+                views.setTextViewText(R.id.widget_log_button, context.getString(R.string.diaper_widget_open_app))
+                views.setOnClickPendingIntent(R.id.widget_header, openAppPi)
+                views.setOnClickPendingIntent(R.id.widget_log_button, openAppPi)
+                if (!isCompact && !isWide) {
+                    views.setTextViewText(R.id.widget_status_pill, context.getString(R.string.widget_status_ready))
+                }
+                return views
+            }
+
+            val heroText = TimerWidgetHelper.formatDiaperHeroCount(todayCount, justLoggedAt != null)
+            views.setTextViewText(R.id.widget_hero_value, heroText)
+
+            if (!isCompact) {
+                views.setTextViewText(
+                    R.id.widget_title,
+                    context.getString(R.string.diaper_widget_title_format, baby.name)
+                )
+                val summaryText = when {
+                    justLoggedAt != null -> context.getString(
+                        R.string.diaper_widget_logged_just_now,
+                        formatClockTime(justLoggedAt),
+                        todayCount
+                    )
+                    latestRecord != null -> context.getString(
+                        R.string.widget_diaper_last_format,
+                        formatClockTime(latestRecord.recordedAt)
+                    )
+                    else -> context.getString(R.string.diaper_no_changes_short)
+                }
+                views.setTextViewText(R.id.widget_summary, summaryText)
+                views.setTextViewText(
+                    R.id.widget_log_button,
+                    context.getString(R.string.diaper_widget_log_now)
+                )
+                views.setTextViewText(
+                    R.id.widget_note_button,
+                    context.getString(
+                        if (isWide) R.string.widget_diaper_add_note_full else R.string.diaper_widget_add_note
+                    )
+                )
+                views.setViewVisibility(R.id.widget_note_button, View.VISIBLE)
+                if (!isWide) {
+                    views.setTextViewText(
+                        R.id.widget_status_pill,
+                        context.getString(
+                            if (justLoggedAt != null) R.string.widget_status_done else R.string.widget_status_ready
+                        )
+                    )
+                }
+            } else {
+                views.setTextViewText(
+                    R.id.widget_log_button,
+                    context.getString(R.string.widget_diaper_log_short)
+                )
+                views.setViewVisibility(R.id.widget_note_button, View.VISIBLE)
+            }
+
+            val logIntent = Intent(context, DiaperChangeWidgetProvider::class.java).apply {
+                action = ACTION_LOG_DIAPER_CHANGE
+            }
+            val logPendingIntent = PendingIntent.getBroadcast(
+                context,
+                widgetId * 10 + 1,
+                logIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_log_button, logPendingIntent)
+
+            val openDiaperIntent = buildOpenAppPendingIntent(
+                context = context,
+                requestCode = widgetId * 10 + 2,
+                babyId = baby.id,
+                editRecordId = -1
+            )
+            views.setOnClickPendingIntent(R.id.widget_header, openDiaperIntent)
+            if (!isCompact && !isWide) {
+                views.setOnClickPendingIntent(R.id.widget_hero_container, openDiaperIntent)
+            }
+
+            val addNoteIntent = buildOpenAppPendingIntent(
+                context = context,
+                requestCode = widgetId * 10 + 3,
+                babyId = baby.id,
+                editRecordId = latestRecord?.id ?: -1
+            )
+            views.setOnClickPendingIntent(R.id.widget_note_button, addNoteIntent)
+
+            return views
         }
 
         private fun buildOpenAppPendingIntent(
