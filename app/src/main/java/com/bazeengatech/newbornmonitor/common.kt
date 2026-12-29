@@ -125,7 +125,8 @@ fun greetingForHour(hour: Int): String = when (hour) {
         MilestoneRecord::class,
         DiaperChangeRecord::class
     ],
-    version = 5
+    version = 5,
+    exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class NewBornDatabase : RoomDatabase() {
