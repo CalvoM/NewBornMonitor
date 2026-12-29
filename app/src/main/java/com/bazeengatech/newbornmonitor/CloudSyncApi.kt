@@ -2,12 +2,16 @@ package com.bazeengatech.newbornmonitor
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.File
 
 data class CloudSession(val email: String, val accessToken: String)
+data class CloudFamily(val id: String, val name: String, val role: String, val isDefault: Boolean)
+data class CloudFamilyInvitation(val id: String, val familyId: String, val familyName: String)
+data class CloudChildShareRequest(val id: String, val familyId: String, val familyName: String, val requesterEmail: String, val childName: String)
 
 class CloudSyncApi(private val baseUrl: String) {
     suspend fun sendMagicLink(email: String) = withContext(Dispatchers.IO) {
@@ -37,6 +41,12 @@ class CloudSyncApi(private val baseUrl: String) {
         JSONObject(request("POST", "/api/v1/sync/push", token = token, body = payload.toString()))
     }
 
+    suspend fun ensureBabyProfile(token: String, externalId: String, name: String) = withContext(Dispatchers.IO) {
+        push(token, JSONObject().put("babies", JSONArray().put(JSONObject()
+            .put("externalId", externalId).put("name", name))).put("changes", JSONArray()))
+        Unit
+    }
+
     suspend fun pull(token: String, cursor: String? = null): JSONObject = withContext(Dispatchers.IO) {
         fun path(next: String?) = next?.let { "?cursor=${java.net.URLEncoder.encode(it, "UTF-8")}" }.orEmpty()
         val result = JSONObject(request("GET", "/api/v1/sync/pull${path(cursor)}", token = token))
@@ -54,6 +64,65 @@ class CloudSyncApi(private val baseUrl: String) {
 
     suspend fun conflicts(token: String): org.json.JSONArray = withContext(Dispatchers.IO) {
         org.json.JSONArray(request("GET", "/api/v1/sync/conflicts", token = token))
+    }
+
+    suspend fun families(token: String): List<CloudFamily> = withContext(Dispatchers.IO) {
+        val rows = org.json.JSONArray(request("GET", "/api/v1/families", token = token))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            CloudFamily(row.getString("id"), row.getString("name"), row.optString("role", "member"), row.optBoolean("isDefault"))
+        }
+    }
+
+    suspend fun createFamily(token: String, name: String): JSONObject = withContext(Dispatchers.IO) {
+        JSONObject(request("POST", "/api/v1/families", token = token, body = JSONObject().put("name", name).toString()))
+    }
+
+    suspend fun familyInvitations(token: String): List<CloudFamilyInvitation> = withContext(Dispatchers.IO) {
+        val rows = org.json.JSONArray(request("GET", "/api/v1/family-invitations", token = token))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            CloudFamilyInvitation(row.getString("id"), row.getString("familyId"), row.getString("familyName"))
+        }
+    }
+
+    suspend fun inviteFamilyMember(token: String, familyId: String, email: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/families/$familyId/invitations", token = token, body = JSONObject().put("email", email).toString())
+        Unit
+    }
+
+    suspend fun acceptFamilyInvitation(token: String, invitationId: String): JSONObject = withContext(Dispatchers.IO) {
+        JSONObject(request("POST", "/api/v1/family-invitations/$invitationId/accept", token = token, body = "{}"))
+    }
+
+    suspend fun declineFamilyInvitation(token: String, invitationId: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/family-invitations/$invitationId/decline", token = token, body = "{}")
+        Unit
+    }
+
+    suspend fun requestChildShare(token: String, familyId: String, creatorEmail: String, childName: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/families/$familyId/child-share-requests", token = token,
+            body = JSONObject().put("creatorEmail", creatorEmail).put("childName", childName).toString())
+        Unit
+    }
+
+    suspend fun childShareInbox(token: String): List<CloudChildShareRequest> = withContext(Dispatchers.IO) {
+        val rows = org.json.JSONArray(request("GET", "/api/v1/child-share-requests/inbox", token = token))
+        (0 until rows.length()).map { index ->
+            val row = rows.getJSONObject(index)
+            CloudChildShareRequest(row.getString("id"), row.getString("familyId"), row.getString("familyName"), row.getString("requesterEmail"), row.getString("childName"))
+        }
+    }
+
+    suspend fun approveChildShare(token: String, requestId: String, babyId: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/child-share-requests/$requestId/approve", token = token,
+            body = JSONObject().put("babyId", babyId).toString())
+        Unit
+    }
+
+    suspend fun declineChildShare(token: String, requestId: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/child-share-requests/$requestId/decline", token = token, body = "{}")
+        Unit
     }
 
     suspend fun resolveConflict(token: String, conflictId: String, choice: String): JSONObject = withContext(Dispatchers.IO) {

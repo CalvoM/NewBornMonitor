@@ -80,6 +80,9 @@ fun BackupSettingsScreen(
     val googleDriveState by viewModel.googleDriveState.collectAsState()
     val cloudSyncSettings by viewModel.cloudSyncSettings.collectAsState()
     val cloudConflicts by viewModel.cloudConflicts.collectAsState()
+    val cloudFamilies by viewModel.cloudFamilies.collectAsState()
+    val familyInvitations by viewModel.familyInvitations.collectAsState()
+    val childShareRequests by viewModel.childShareRequests.collectAsState()
     val backupScheduleState by viewModel.backupScheduleState.collectAsState()
     val isCloudBusy by viewModel.isCloudBusy.collectAsState()
     val driveAuthRequest by viewModel.driveAuthRequest.collectAsState()
@@ -172,6 +175,10 @@ fun BackupSettingsScreen(
                 snackbarHostState.showSnackbar(String.format(cloudLinkSentMsg, state.email))
                 viewModel.resetBackupState()
             }
+            is BackupState.CloudNotice -> {
+                snackbarHostState.showSnackbar(state.message)
+                viewModel.resetBackupState()
+            }
             is BackupState.CloudError -> {
                 snackbarHostState.showSnackbar(state.message)
                 viewModel.resetBackupState()
@@ -203,9 +210,20 @@ fun BackupSettingsScreen(
             modifier = Modifier.padding(innerPadding),
             googleDriveState = googleDriveState,
             cloudSyncSettings = cloudSyncSettings,
+            cloudFamilies = cloudFamilies,
+            familyInvitations = familyInvitations,
+            childShareRequests = childShareRequests,
             onSetCloudSyncEnabled = viewModel::setCloudSyncEnabled,
             onCloudSignOut = viewModel::signOutOfCloudSync,
             onSendCloudMagicLink = viewModel::sendCloudMagicLink,
+            onSelectCloudFamily = viewModel::selectCloudFamily,
+            onCreateCloudFamily = viewModel::createCloudFamily,
+            onInviteCloudFamilyMember = viewModel::inviteCloudFamilyMember,
+            onAcceptCloudFamilyInvitation = viewModel::acceptCloudFamilyInvitation,
+            onDeclineCloudFamilyInvitation = viewModel::declineCloudFamilyInvitation,
+            onRequestCloudChildShare = viewModel::requestCloudChildShare,
+            onApproveCloudChildShare = viewModel::approveCloudChildShare,
+            onDeclineCloudChildShare = viewModel::declineCloudChildShare,
             cloudConflicts = cloudConflicts,
             onLoadCloudConflicts = viewModel::refreshCloudConflicts,
             onResolveCloudConflict = viewModel::resolveCloudConflict,
@@ -239,9 +257,20 @@ fun BackupSettingsContent(
     modifier: Modifier = Modifier,
     googleDriveState: GoogleDriveAccountState = GoogleDriveAccountState(),
     cloudSyncSettings: CloudSyncSettings = CloudSyncSettings(),
+    cloudFamilies: List<CloudFamily> = emptyList(),
+    familyInvitations: List<CloudFamilyInvitation> = emptyList(),
+    childShareRequests: List<CloudChildShareRequest> = emptyList(),
     onSetCloudSyncEnabled: (Boolean) -> Unit = {},
     onCloudSignOut: () -> Unit = {},
     onSendCloudMagicLink: (String) -> Unit = {},
+    onSelectCloudFamily: (String) -> Unit = {},
+    onCreateCloudFamily: (String) -> Unit = {},
+    onInviteCloudFamilyMember: (String) -> Unit = {},
+    onAcceptCloudFamilyInvitation: (String) -> Unit = {},
+    onDeclineCloudFamilyInvitation: (String) -> Unit = {},
+    onRequestCloudChildShare: (String, String) -> Unit = { _, _ -> },
+    onApproveCloudChildShare: (CloudChildShareRequest) -> Unit = {},
+    onDeclineCloudChildShare: (String) -> Unit = {},
     cloudConflicts: List<CloudConflictItem> = emptyList(),
     onLoadCloudConflicts: () -> Unit = {},
     onResolveCloudConflict: (String, String) -> Unit = { _, _ -> },
@@ -257,6 +286,10 @@ fun BackupSettingsContent(
     onSetAutoBackupWifiOnly: (Boolean) -> Unit = {}
 ) {
     var cloudEmail by remember { mutableStateOf("") }
+    var newFamilyName by remember { mutableStateOf("") }
+    var inviteEmail by remember { mutableStateOf("") }
+    var creatorEmail by remember { mutableStateOf("") }
+    var requestedChildName by remember { mutableStateOf("") }
     var showingConflicts by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
@@ -376,6 +409,75 @@ fun BackupSettingsContent(
                     enabled = cloudSyncSettings.accessToken != null,
                     onCheckedChange = onSetCloudSyncEnabled
                 )
+            }
+        }
+
+        if (cloudSyncSettings.accessToken != null) {
+            NurseryCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Family accounts", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Choose which family space this phone syncs with. Child activity stays separate between families.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    cloudFamilies.forEach { family ->
+                        OutlinedButton(
+                            onClick = { onSelectCloudFamily(family.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isCloudBusy
+                        ) {
+                            val selected = family.id == cloudSyncSettings.selectedFamilyId
+                            Text(if (selected) "✓ ${family.name} · ${family.role}" else "${family.name} · ${family.role}")
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = newFamilyName, onValueChange = { newFamilyName = it }, label = { Text("New family name") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedButton(enabled = newFamilyName.isNotBlank() && !isCloudBusy, onClick = { onCreateCloudFamily(newFamilyName); newFamilyName = "" }) { Text("Create") }
+                    }
+                    val selectedFamily = cloudFamilies.firstOrNull { it.id == cloudSyncSettings.selectedFamilyId }
+                    if (selectedFamily?.role == "admin") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = inviteEmail, onValueChange = { inviteEmail = it }, label = { Text("Invite by email") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedButton(enabled = inviteEmail.contains('@') && !isCloudBusy, onClick = { onInviteCloudFamilyMember(inviteEmail); inviteEmail = "" }) { Text("Invite") }
+                        }
+                    }
+
+                    familyInvitations.forEach { invitation ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Invitation: ${invitation.familyName}", style = MaterialTheme.typography.bodySmall)
+                            Row {
+                                TextButton(enabled = !isCloudBusy, onClick = { onAcceptCloudFamilyInvitation(invitation.id) }) { Text("Accept") }
+                                TextButton(enabled = !isCloudBusy, onClick = { onDeclineCloudFamilyInvitation(invitation.id) }) { Text("Decline") }
+                            }
+                        }
+                    }
+
+                    if (selectedFamily != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Text("Request a child", style = MaterialTheme.typography.titleSmall)
+                        OutlinedTextField(value = creatorEmail, onValueChange = { creatorEmail = it }, label = { Text("Child creator’s email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = requestedChildName, onValueChange = { requestedChildName = it }, label = { Text("Child name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(enabled = creatorEmail.contains('@') && requestedChildName.isNotBlank() && !isCloudBusy, onClick = { onRequestCloudChildShare(creatorEmail, requestedChildName); creatorEmail = ""; requestedChildName = "" }, modifier = Modifier.fillMaxWidth()) { Text("Request sharing") }
+                    }
+
+                    if (childShareRequests.isNotEmpty()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        Text("Child sharing requests", style = MaterialTheme.typography.titleSmall)
+                        childShareRequests.forEach { request ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${request.requesterEmail} requested ${request.childName} for ${request.familyName}.", style = MaterialTheme.typography.bodySmall)
+                                Row {
+                                    TextButton(enabled = !isCloudBusy, onClick = { onApproveCloudChildShare(request) }) { Text("Approve") }
+                                    TextButton(enabled = !isCloudBusy, onClick = { onDeclineCloudChildShare(request.id) }) { Text("Decline") }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

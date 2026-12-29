@@ -36,8 +36,14 @@ class HttpRemoteSyncRepository(
             val baby = NewBornDatabase.getDB(context).babyDao().getByID(babyId)
                 ?: throw IllegalStateException("Baby $babyId was not found locally.")
             val knownBabies = api.pull(token).optJSONArray("babies") ?: JSONArray()
-            val matching = (0 until knownBabies.length()).map { knownBabies.getJSONObject(it) }
-                .filter { it.optString("name").equals(baby.name.trim(), ignoreCase = true) }
+            val allRemoteBabies = (0 until knownBabies.length()).map { knownBabies.getJSONObject(it) }
+            val currentExternalId = CloudSyncPreferences.babyExternalId(context, babyId)
+            val alreadyMapped = allRemoteBabies.firstOrNull { it.optString("externalId") == currentExternalId }
+            val matching = if (alreadyMapped != null) listOf(alreadyMapped) else allRemoteBabies.filter { remote ->
+                val familyId = remote.optString("familyId").takeUnless { remote.isNull("familyId") || it.isBlank() }
+                val sameFamily = if (settings.selectedFamilyId.isNullOrBlank()) familyId == null else familyId == settings.selectedFamilyId
+                sameFamily && remote.optString("name").equals(baby.name.trim(), ignoreCase = true)
+            }
             if (matching.size == 1 && matching[0].optString("externalId").isNotBlank()) {
                 CloudSyncPreferences.saveBabyExternalId(context, babyId, matching[0].getString("externalId"))
             }

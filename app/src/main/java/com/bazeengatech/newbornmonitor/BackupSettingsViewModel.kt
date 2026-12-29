@@ -22,6 +22,7 @@ sealed interface BackupState {
     object GoogleBackupSuccess : BackupState
     object GoogleRestoreSuccess : BackupState
     data class CloudMagicLinkSent(val email: String) : BackupState
+    data class CloudNotice(val message: String) : BackupState
     data class CloudError(val message: String) : BackupState
     data class GoogleError(val message: String) : BackupState
     data class Error(val message: String) : BackupState
@@ -57,6 +58,12 @@ class BackupSettingsViewModel(
     val cloudSyncSettings: StateFlow<CloudSyncSettings> = _cloudSyncSettings.asStateFlow()
     private val _cloudConflicts = MutableStateFlow<List<CloudConflictItem>>(emptyList())
     val cloudConflicts: StateFlow<List<CloudConflictItem>> = _cloudConflicts.asStateFlow()
+    private val _cloudFamilies = MutableStateFlow<List<CloudFamily>>(emptyList())
+    val cloudFamilies: StateFlow<List<CloudFamily>> = _cloudFamilies.asStateFlow()
+    private val _familyInvitations = MutableStateFlow<List<CloudFamilyInvitation>>(emptyList())
+    val familyInvitations: StateFlow<List<CloudFamilyInvitation>> = _familyInvitations.asStateFlow()
+    private val _childShareRequests = MutableStateFlow<List<CloudChildShareRequest>>(emptyList())
+    val childShareRequests: StateFlow<List<CloudChildShareRequest>> = _childShareRequests.asStateFlow()
 
     fun refreshCloudConflicts() {
         viewModelScope.launch {
@@ -140,6 +147,109 @@ class BackupSettingsViewModel(
 
     fun refreshCloudSyncSettings() {
         _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+        refreshFamilySettings()
+    }
+
+    fun refreshFamilySettings() {
+        viewModelScope.launch {
+            val settings = _cloudSyncSettings.value
+            val token = settings.accessToken ?: return@launch
+            runCatching {
+                val api = CloudSyncApi(settings.apiBaseUrl)
+                val families = api.families(token)
+                val selected = families.firstOrNull { it.id == settings.selectedFamilyId }
+                    ?: families.firstOrNull { it.isDefault }
+                    ?: families.firstOrNull()
+                if (selected?.id != settings.selectedFamilyId) {
+                    CloudSyncPreferences.setSelectedFamilyId(getApplication(), selected?.id)
+                    _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+                }
+                val invitations = api.familyInvitations(token)
+                val requests = api.childShareInbox(token)
+                Triple(families, invitations, requests)
+            }.onSuccess { familyData ->
+                _cloudFamilies.value = familyData.first
+                _familyInvitations.value = familyData.second
+                _childShareRequests.value = familyData.third
+            }.onFailure { _backupState.value = BackupState.CloudError(it.message ?: "Could not load family settings") }
+        }
+    }
+
+    fun selectCloudFamily(familyId: String) {
+        CloudSyncPreferences.setSelectedFamilyId(getApplication(), familyId)
+        _cloudSyncSettings.value = CloudSyncPreferences.get(getApplication())
+        if (_cloudSyncSettings.value.enabled) BackendSyncScheduler.enqueue(getApplication())
+    }
+
+    fun createCloudFamily(name: String) {
+        runFamilyAction("Family created.") { api, token ->
+            val created = api.createFamily(token, name.trim())
+            selectCloudFamily(created.getString("id"))
+        }
+    }
+
+    fun inviteCloudFamilyMember(email: String) {
+        val familyId = _cloudSyncSettings.value.selectedFamilyId ?: return
+        runFamilyAction("Invitation sent.") { api, token -> api.inviteFamilyMember(token, familyId, email.trim()) }
+    }
+
+    fun acceptCloudFamilyInvitation(invitationId: String) {
+        runFamilyAction("Family invitation accepted.") { api, token ->
+            val family = api.acceptFamilyInvitation(token, invitationId)
+            selectCloudFamily(family.getString("id"))
+        }
+    }
+
+    fun declineCloudFamilyInvitation(invitationId: String) {
+        runFamilyAction("Family invitation declined.") { api, token -> api.declineFamilyInvitation(token, invitationId) }
+    }
+
+    fun requestCloudChildShare(creatorEmail: String, childName: String) {
+        val familyId = _cloudSyncSettings.value.selectedFamilyId ?: return
+        runFamilyAction("Sharing request submitted.") { api, token ->
+            api.requestChildShare(token, familyId, creatorEmail.trim(), childName.trim())
+        }
+    }
+
+    fun approveCloudChildShare(request: CloudChildShareRequest) {
+        runFamilyAction("Child shared with the family.") { api, token ->
+            val localBaby = babyRepository.getAllBabiesStream().first().firstOrNull {
+                it.name.trim().equals(request.childName.trim(), ignoreCase = true)
+            } ?: throw IllegalStateException("No local child matches this sharing request.")
+            val externalId = CloudSyncPreferences.babyExternalId(getApplication(), localBaby.id)
+            val beforePush = api.pull(token).optJSONArray("babies")?.let { rows ->
+                (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optString("externalId") == externalId }
+            }
+            if (beforePush != null && !beforePush.isNull("familyId")) {
+                throw IllegalStateException("This child already belongs to a family.")
+            }
+            api.ensureBabyProfile(token, externalId, localBaby.name)
+            CloudSyncPreferences.saveBabyExternalId(getApplication(), localBaby.id, externalId)
+            val remoteBaby = api.pull(token).optJSONArray("babies")?.let { rows ->
+                (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optString("externalId") == externalId }
+            } ?: throw IllegalStateException("Could not find the child in cloud sync.")
+            if (!remoteBaby.isNull("familyId")) throw IllegalStateException("This child already belongs to a family.")
+            api.approveChildShare(token, request.id, remoteBaby.getString("id"))
+        }
+    }
+
+    fun declineCloudChildShare(requestId: String) {
+        runFamilyAction("Sharing request declined.") { api, token -> api.declineChildShare(token, requestId) }
+    }
+
+    private fun runFamilyAction(successMessage: String, action: suspend (CloudSyncApi, String) -> Unit) {
+        viewModelScope.launch {
+            val settings = _cloudSyncSettings.value
+            val token = settings.accessToken ?: return@launch
+            _isCloudBusy.value = true
+            runCatching { action(CloudSyncApi(settings.apiBaseUrl), token) }
+                .onSuccess {
+                    _backupState.value = BackupState.CloudNotice(successMessage)
+                    refreshFamilySettings()
+                }
+                .onFailure { _backupState.value = BackupState.CloudError(it.message ?: "Family update failed") }
+            _isCloudBusy.value = false
+        }
     }
 
     private val _backupScheduleState =

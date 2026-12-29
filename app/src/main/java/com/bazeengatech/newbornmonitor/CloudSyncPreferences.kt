@@ -9,7 +9,8 @@ data class CloudSyncSettings(
     val apiBaseUrl: String = BuildConfig.WEB_API_BASE_URL,
     val accessToken: String? = null,
     val email: String? = null,
-    val deviceId: String = ""
+    val deviceId: String = "",
+    val selectedFamilyId: String? = null
 )
 
 data class CloudRecordSyncState(
@@ -27,6 +28,7 @@ object CloudSyncPreferences {
     private const val ACCESS_TOKEN = "access_token"
     private const val EMAIL = "email"
     private const val DEVICE_ID = "device_id"
+    private const val SELECTED_FAMILY_ID = "selected_family_id"
 
     fun get(context: Context): CloudSyncSettings {
         val values = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -38,7 +40,8 @@ object CloudSyncPreferences {
             apiBaseUrl = BuildConfig.WEB_API_BASE_URL,
             accessToken = values.getString(ACCESS_TOKEN, null),
             email = values.getString(EMAIL, null),
-            deviceId = deviceId
+            deviceId = deviceId,
+            selectedFamilyId = values.getString(SELECTED_FAMILY_ID, null)
         )
     }
 
@@ -57,7 +60,15 @@ object CloudSyncPreferences {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit {
             remove(EMAIL)
             remove(ACCESS_TOKEN)
+            remove(SELECTED_FAMILY_ID)
             putBoolean(ENABLED, false)
+        }
+    }
+
+    fun setSelectedFamilyId(context: Context, familyId: String?) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit {
+            if (familyId.isNullOrBlank()) remove(SELECTED_FAMILY_ID)
+            else putString(SELECTED_FAMILY_ID, familyId)
         }
     }
 
