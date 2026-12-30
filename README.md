@@ -14,7 +14,7 @@ The backend URL is fixed into each APK at build time. Release builds require the
 ./gradlew assembleRelease -PWEB_API_BASE_URL=https://api.example.com
 \`\`\`
 
-Debug builds default to \`http://10.0.2.2:8000\` for the Android emulator. Override it with the same property when building against another development server.
+The GitHub Actions \`WEB_API_BASE_URL\` secret must be an HTTPS URL with a valid certificate. Android blocks cleartext HTTP in release apps, and release builds now fail early when this property uses HTTP. For an IP-only backend, put a trusted HTTPS reverse proxy in front of it and configure the secret with that hostname.\n\nDebug builds default to \`http://10.0.2.2:8000\` for the Android emulator. Override it with the same property when building against another development server.
 
 ## GitHub APK releases and updates
 

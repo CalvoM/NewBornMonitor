@@ -81,6 +81,9 @@ tasks.configureEach {
             check(webApiBaseUrlProperty.isPresent) {
                 "Set WEB_API_BASE_URL when building a release APK, for example -PWEB_API_BASE_URL=https://api.example.com"
             }
+            check(configuredWebApiBaseUrl.startsWith("https://", ignoreCase = true)) {
+                "WEB_API_BASE_URL must use HTTPS for release APKs; Android blocks cleartext HTTP traffic."
+            }
         }
     }
 }
