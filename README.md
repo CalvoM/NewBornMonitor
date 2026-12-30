@@ -16,6 +16,12 @@ The backend URL is fixed into each APK at build time. Release builds require the
 
 Debug builds default to \`http://10.0.2.2:8000\` for the Android emulator. Override it with the same property when building against another development server.
 
+## GitHub APK releases and updates
+
+Create a stable release by pushing a tag in `v<major>.<minor>.<patch>` format, for example `v1.2.3`. The release workflow builds a signed `app-release.apk`, assigns an Android version code from the tag, and attaches the APK to the GitHub Release. Keep the configured release keystore and signing secrets unchanged so existing installs can update in place.
+
+On startup, release builds check the latest public GitHub Release. When a newer version is found, users can choose **Update now** or **Later**. Android handles the final APK installation and may ask the user to allow installs from this app and confirm the install.
+
 ## 💡 Origin of idea
 
 After the delivery of our little one, we created a drive folder with all memories/milestones

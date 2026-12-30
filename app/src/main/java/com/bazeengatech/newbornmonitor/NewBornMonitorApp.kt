@@ -1,15 +1,25 @@
 package com.bazeengatech.newbornmonitor
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -19,6 +29,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
 import com.bazeengatech.newbornmonitor.ui.theme.ActiveBabyPreferences
+import com.pouyaheydari.appupdater.compose.ui.AndroidAppUpdater
+import com.pouyaheydari.appupdater.compose.ui.models.UpdaterDialogData
+import com.pouyaheydari.appupdater.core.model.Theme
+import com.pouyaheydari.appupdater.directdownload.data.DirectDownloadListItem
 
 interface ScreenOptions {
     val appBarTitle: Int
@@ -48,13 +62,23 @@ fun NewBornMonitorApp(
     isDarkTheme: Boolean = false,
     onToggleNightMode: () -> Unit = {},
     pendingDeepLink: AppDeepLink? = null,
-    onConsumeDeepLink: () -> Unit = {}
+    onConsumeDeepLink: () -> Unit = {},
+    availableUpdate: AvailableAppUpdate? = null,
+    onDismissUpdate: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val viewModel: WelcomeScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
     val babiesUIState by viewModel.babiesUIState.collectAsState()
     val navController = rememberNavController()
     var hasResolvedInitialRoute by rememberSaveable { mutableStateOf(false) }
+    var showUpdaterDownloadDialog by remember(availableUpdate?.versionCode) {
+        mutableStateOf(false)
+    }
+    val requestNotificationPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        showUpdaterDownloadDialog = true
+    }
 
     LaunchedEffect(babiesUIState.isLoaded) {
         if (babiesUIState.isLoaded && !hasResolvedInitialRoute) {
@@ -138,5 +162,64 @@ fun NewBornMonitorApp(
                 }
             }
         )
+    }
+
+    availableUpdate?.let { update ->
+        if (showUpdaterDownloadDialog) {
+            AndroidAppUpdater(
+                dialogData = UpdaterDialogData(
+                    dialogTitle = "Download update",
+                    dialogDescription = "Version ${update.versionName} is ready to install.",
+                    directDownloadList = listOf(
+                        DirectDownloadListItem(
+                            title = "Download update",
+                            url = update.apkUrl
+                        )
+                    ),
+                    onDismissRequested = onDismissUpdate,
+                    theme = Theme.SYSTEM_DEFAULT
+                )
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = onDismissUpdate,
+                title = { Text("New version available") },
+                text = {
+                    val notes = update.releaseNotes?.take(500)
+                    Text(
+                        buildString {
+                            append("Version ${update.versionName} is available.")
+                            if (!notes.isNullOrBlank()) {
+                                append("\n\n")
+                                append(notes)
+                            }
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                showUpdaterDownloadDialog = true
+                            }
+                        }
+                    ) {
+                        Text("Update now")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismissUpdate) {
+                        Text("Later")
+                    }
+                }
+            )
+        }
     }
 }

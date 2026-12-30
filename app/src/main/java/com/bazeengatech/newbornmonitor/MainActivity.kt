@@ -2,26 +2,31 @@ package com.bazeengatech.newbornmonitor
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
 import com.bazeengatech.newbornmonitor.ui.theme.ThemePreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var pendingDeepLink by mutableStateOf<AppDeepLink?>(null)
+    private var availableUpdate by mutableStateOf<AvailableAppUpdate?>(null)
+    private var dismissedUpdateVersionCode: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dismissedUpdateVersionCode = savedInstanceState?.getInt(KEY_DISMISSED_UPDATE_VERSION)?.takeIf { it > 0 }
         handleCloudAuthIntent(intent)
         pendingDeepLink = parseDeepLink(intent)
         enableEdgeToEdge()
@@ -41,10 +46,21 @@ class MainActivity : ComponentActivity() {
                         ThemePreferences.setNightModeOverride(this, next)
                     },
                     pendingDeepLink = pendingDeepLink,
-                    onConsumeDeepLink = { pendingDeepLink = null }
+                    onConsumeDeepLink = { pendingDeepLink = null },
+                    availableUpdate = availableUpdate,
+                    onDismissUpdate = {
+                        dismissedUpdateVersionCode = availableUpdate?.versionCode
+                        availableUpdate = null
+                    }
                 )
             }
         }
+        checkForUpdates()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        dismissedUpdateVersionCode?.let { outState.putInt(KEY_DISMISSED_UPDATE_VERSION, it) }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -52,6 +68,29 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleCloudAuthIntent(intent)
         parseDeepLink(intent)?.let { pendingDeepLink = it }
+    }
+
+    private fun checkForUpdates() {
+        if (BuildConfig.DEBUG) return
+
+        lifecycleScope.launch {
+            try {
+                val release = withContext(Dispatchers.IO) {
+                    GitHubReleaseChecker.fetchLatestRelease()
+                }
+                if (
+                    release != null &&
+                    release.versionCode > BuildConfig.VERSION_CODE &&
+                    release.versionCode != dismissedUpdateVersionCode
+                ) {
+                    availableUpdate = release
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                Log.w(TAG, "Unable to check for a GitHub app update", failure)
+            }
+        }
     }
 
     private fun handleCloudAuthIntent(intent: Intent?) {
@@ -85,5 +124,10 @@ class MainActivity : ComponentActivity() {
             return AppDeepLink.Diaper(babyId = diaperBabyId, editRecordId = editRecordId)
         }
         return null
+    }
+
+    private companion object {
+        const val TAG = "MainActivity"
+        const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
     }
 }

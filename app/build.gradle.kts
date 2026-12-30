@@ -7,6 +7,9 @@ plugins {
 }
 
 val webApiBaseUrlProperty = providers.gradleProperty("WEB_API_BASE_URL")
+val appVersionName = providers.gradleProperty("APP_VERSION_NAME").orElse("1.0")
+val appVersionCode = providers.gradleProperty("APP_VERSION_CODE").orElse("1").get().toInt()
+
 val configuredWebApiBaseUrl = webApiBaseUrlProperty
     .orElse("http://10.0.2.2:8000")
     .get()
@@ -15,14 +18,14 @@ val configuredWebApiBaseUrl = webApiBaseUrlProperty
 
 android {
     namespace = "com.bazeengatech.newbornmonitor"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.bazeengatech.newbornmonitor"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
@@ -58,11 +61,13 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "11"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
     buildFeatures {
         compose = true
@@ -110,5 +115,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.play.services.auth)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.app.updater.compose)
     testImplementation(libs.androidx.work.testing)
 }
