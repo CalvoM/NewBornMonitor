@@ -79,6 +79,40 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
+      - name: Extract versioned release notes
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          version_name="${GITHUB_REF_NAME#v}"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+
+          if ! awk -v version="$version_name" '
+            /^## \[/ {
+              heading = $0
+              sub(/^## \[/, "", heading)
+              sub(/\].*$/, "", heading)
+              if (found) exit
+              if (heading == version) {
+                found = 1
+                next
+              }
+            }
+            found { print }
+            END {
+              if (!found) exit 1
+            }
+          ' CHANGELOG.md > "$notes_file"; then
+            echo "::error::No changelog entry found for v${version_name}. Add a '## [${version_name}] - YYYY-MM-DD' section to CHANGELOG.md before tagging."
+            exit 1
+          fi
+
+          if ! grep -q '[^[:space:]]' "$notes_file"; then
+            echo "::error::The changelog entry for v${version_name} is empty."
+            exit 1
+          fi
+
+          echo "RELEASE_NOTES_FILE=$notes_file" >> "$GITHUB_ENV"
+
       - name: Decode Keystore
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_variant == 'assembleRelease')
         env:
@@ -115,6 +149,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: app/build/outputs/apk/release/app-release.apk
-          generate_release_notes: true
+          body_path: ${{ env.RELEASE_NOTES_FILE }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

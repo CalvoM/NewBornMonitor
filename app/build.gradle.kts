@@ -119,5 +119,6 @@ dependencies {
     implementation(libs.play.services.auth)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.app.updater.compose)
+    implementation(libs.multiplatform.markdown.renderer.m3)
     testImplementation(libs.androidx.work.testing)
 }

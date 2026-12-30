@@ -1,0 +1,17 @@
+# Changelog
+
+Write release notes for parents and caregivers. Use plain language and explain both what changed and why it helps. Name the feature families will recognize, describe the visible result, and include any step they need to take. Leave out internal implementation details unless they change how someone uses the app.
+
+Before pushing a `vX.Y.Z` tag, replace the `[Unreleased]` heading with the matching version and release date. Keep the sections that apply; remove empty sections and template prompts. Make each bullet specific enough that someone can understand the change without knowing the code or issue number.
+
+
+## [1.1.2] - 2026-12-30
+
+### What's new
+- Update prompts show the complete release notes, including headings, lists, and links. Long notes can be scrolled so important details are not cut off.
+
+### Improvements
+- Each GitHub release now publishes curated notes for that version, and the app shows the same notes in its update prompt.
+
+### Important notes
+- When installing an APK update, Android may ask you to allow NewBornMonitor to install apps. Follow the Android prompt to continue.

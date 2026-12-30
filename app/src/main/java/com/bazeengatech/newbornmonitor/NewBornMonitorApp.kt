@@ -7,8 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -24,11 +27,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
 import com.bazeengatech.newbornmonitor.ui.theme.ActiveBabyPreferences
+import com.mikepenz.markdown.m3.Markdown
 import com.pouyaheydari.appupdater.compose.ui.AndroidAppUpdater
 import com.pouyaheydari.appupdater.compose.ui.models.UpdaterDialogData
 import com.pouyaheydari.appupdater.core.model.Theme
@@ -185,15 +190,18 @@ fun NewBornMonitorApp(
                 onDismissRequest = onDismissUpdate,
                 title = { Text("New version available") },
                 text = {
-                    val notes = update.releaseNotes?.take(500)
-                    Text(
+                    val notes = update.releaseNotes?.trim()
+                    Markdown(
                         buildString {
-                            append("Version ${update.versionName} is available.")
+                            append("**Version ${update.versionName} is available.**")
                             if (!notes.isNullOrBlank()) {
                                 append("\n\n")
                                 append(notes)
                             }
-                        }
+                        },
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
                     )
                 },
                 confirmButton = {
