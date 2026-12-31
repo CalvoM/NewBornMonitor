@@ -102,6 +102,8 @@ fun SleepRecordingScreen(
     }
     var selectedMode by rememberSaveable { mutableStateOf(initialDefaults.mode) }
     var selectedMinutes by rememberSaveable { mutableIntStateOf(initialDefaults.durationMinutes) }
+    var showSaveNotes by rememberSaveable { mutableStateOf(false) }
+    var resumeAfterNoteCancel by rememberSaveable { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -179,8 +181,33 @@ fun SleepRecordingScreen(
                 }
             },
             onExtend = { StopWatchService.extendSession(context) },
-            onStopAndSave = { StopWatchService.stopAndSaveSession(context) },
+            onStopAndSave = {
+                resumeAfterNoteCancel = activeSession.isRunning
+                if (resumeAfterNoteCancel) StopWatchService.pauseSession(context)
+                showSaveNotes = true
+            },
             onReset = { StopWatchService.discardSession(context) }
+        )
+    }
+
+    if (showSaveNotes) {
+        ActivityNotesDialog(
+            title = stringResource(R.string.sleep_note_title),
+            notesLabel = stringResource(R.string.activity_notes_label),
+            saveLabel = stringResource(R.string.save_session),
+            skipLabel = stringResource(R.string.skip_note),
+            onDismiss = {
+                showSaveNotes = false
+                if (resumeAfterNoteCancel) StopWatchService.resumeSession(context)
+            },
+            onSave = { notes ->
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context, notes)
+            },
+            onSkip = {
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context)
+            }
         )
     }
 }

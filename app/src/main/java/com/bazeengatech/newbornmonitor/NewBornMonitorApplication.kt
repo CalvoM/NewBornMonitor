@@ -12,6 +12,7 @@ interface AppContainer {
     val breastFeedingRecordRepository: BreastFeedingRecordRepository
     val milestoneRecordRepository: MilestoneRecordRepository
     val diaperChangeRecordRepository: DiaperChangeRecordRepository
+    val bottleFeedingRecordRepository: BottleFeedingRecordRepository
     val googleAccountManager: GoogleAccountManager
 }
 
@@ -30,6 +31,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
     }
     override val diaperChangeRecordRepository: DiaperChangeRecordRepository by lazy {
         OfflineDiaperChangeRecordRepository { NewBornDatabase.getDB(context).diaperChangeRecordDao() }
+    }
+    override val bottleFeedingRecordRepository: BottleFeedingRecordRepository by lazy {
+        OfflineBottleFeedingRecordRepository { NewBornDatabase.getDB(context).bottleFeedingRecordDao() }
     }
     override val googleAccountManager: GoogleAccountManager by lazy {
         GoogleAccountManager(context)

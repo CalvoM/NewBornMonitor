@@ -58,8 +58,9 @@
     <string name="home_try_next">Try %s next</string>
     <string name="home_today_sleep">Sleep Today</string>
     <string name="home_feeds_count_today">%1$d feed(s) today</string>
-    <string name="home_action_feed">Breastfeed</string>
-    <string name="home_action_feed_sub">Track side &amp; duration</string>
+    <string name="home_action_feed">Feeding</string>
+    <string name="home_action_feed_sub">Breastfeed or log a bottle</string>
+    <string name="log_bottle">Log Bottle</string>
     <string name="home_action_sleep">Sleep</string>
     <string name="home_action_sleep_sub">Log naps &amp; night rest</string>
     <string name="home_action_diaper">Diaper Change</string>
@@ -164,6 +165,32 @@
     <string name="timeline_filter_sleep">Sleep</string>
     <string name="timeline_filter_diapers">Diapers</string>
     <string name="timeline_filter_milestones">Milestones</string>
+
+    <!-- Feeding notes and bottle records -->
+    <string name="activity_notes_label">Notes (optional)</string>
+    <string name="activity_tap_to_add_note">Tap to add a note</string>
+    <string name="activity_tap_to_edit">Tap to edit bottle details</string>
+    <string name="feeding_note_title">Breastfeeding Note</string>
+    <string name="sleep_note_title">Sleep Note</string>
+    <string name="save_session">Save session</string>
+    <string name="skip_note">Skip note</string>
+    <string name="bottle_log_title">Log a Bottle</string>
+    <string name="bottle_edit_title">Edit Bottle</string>
+    <string name="bottle_content_label">Bottle contains</string>
+    <string name="bottle_formula">Formula</string>
+    <string name="bottle_pumped_milk">Pumped milk</string>
+    <string name="bottle_amount_label">Amount</string>
+    <string name="bottle_amount_error">Enter an amount greater than zero.</string>
+    <string name="bottle_unit_ml">mL</string>
+    <string name="bottle_unit_oz">oz</string>
+    <string name="bottle_fed_at">Bottle fed</string>
+    <string name="bottle_include_pumped_at">Add when it was pumped</string>
+    <string name="bottle_pumped_at">Milk pumped</string>
+    <string name="bottle_pumped_at_summary">Pumped %s</string>
+    <string name="bottle_amount_format">%1$s %2$s</string>
+    <string name="bottle_type_and_time">%1$s • %2$s</string>
+    <string name="feeding_day_summary">%1$d feed(s) • %2$s nursing</string>
+    <string name="feeding_day_count">%d feed(s)</string>
 
     <!-- Diaper Changes -->
     <string name="diaper_changed_now_button">Diaper Changed Now</string>

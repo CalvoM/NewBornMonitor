@@ -20,7 +20,8 @@ object AppViewModelProvider {
                 container.breastFeedingRecordRepository,
                 container.sleepingRecordRepository,
                 container.milestoneRecordRepository,
-                container.diaperChangeRecordRepository
+                container.diaperChangeRecordRepository,
+                container.bottleFeedingRecordRepository
             )
         }
         initializer {
@@ -38,7 +39,8 @@ object AppViewModelProvider {
         initializer {
             FeedingScreenViewModel(
                 this.createSavedStateHandle(),
-                NewBornMonitorApplication().container.breastFeedingRecordRepository
+                NewBornMonitorApplication().container.breastFeedingRecordRepository,
+                NewBornMonitorApplication().container.bottleFeedingRecordRepository
             )
         }
         initializer {
@@ -66,7 +68,8 @@ object AppViewModelProvider {
                 NewBornMonitorApplication().container.sleepingRecordRepository,
                 NewBornMonitorApplication().container.breastFeedingRecordRepository,
                 NewBornMonitorApplication().container.milestoneRecordRepository,
-                NewBornMonitorApplication().container.diaperChangeRecordRepository
+                NewBornMonitorApplication().container.diaperChangeRecordRepository,
+                NewBornMonitorApplication().container.bottleFeedingRecordRepository
             )
         }
         initializer {

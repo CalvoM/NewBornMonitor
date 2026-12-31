@@ -25,7 +25,8 @@ data class BreastFeedingRecord(
     val babyId: Int,
     @ColumnInfo(name="startTime") val startTime: LocalDateTime,
     @ColumnInfo(name="stopTime") var stopTime: LocalDateTime,
-    @ColumnInfo(name="side") val side: BreastSide
+    @ColumnInfo(name="side") val side: BreastSide,
+    val notes: String? = null
 )
 
 @Dao

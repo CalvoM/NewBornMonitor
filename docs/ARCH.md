@@ -22,13 +22,13 @@ flowchart LR
 
 - `MainActivity` hosts the Compose app, handles app links, update checks, and starts eligible sync work.
 - `NewBornMonitorApp` resolves the active child and sets up navigation. Screen composables and their ViewModels present activity records and backup settings.
-- `AppDataContainer` provides local repository implementations. Room is created by `NewBornDatabase`; its current schema version is 5, with migrations from versions 1 through 5.
+- `AppDataContainer` provides local repository implementations. Room is created by `NewBornDatabase`; its current schema version is 6, with additive migrations through version 6 to preserve existing records.
 - The main records are `Baby`, `BreastFeedingRecord`, `SleepingRecord`, `DiaperChangeRecord`, and `MilestoneRecord`. Each activity is associated with a child.
 
 ## Main user-facing areas
 
 - **Child setup and switching:** caregivers can create, select, and manage child profiles.
-- **Care records:** feeding sessions, sleep sessions, diaper changes, milestones and optional photos are recorded locally. Feeding, sleep, and diaper records are grouped for browsing; the timeline combines activity types chronologically.
+- **Care records:** breastfeeding sessions and their optional notes, sleep sessions and notes, Bottle feeds (formula or pumped milk with amount and unit), diaper changes, milestones, and optional photos are recorded locally. A pumped-milk Bottle can include a separate optional pump date and time. Feeding, sleep, and diaper records are grouped for browsing; the timeline combines activity types chronologically.
 - **Timers:** `StopWatchService` owns the active feeding or sleep session. It supports stopwatch and countdown modes, pause/resume, extension, completion alerts, persistent state, and updates to the related Room record. Home-screen widgets can start or control supported sessions and log diaper changes.
 - **Backup & Cloud:** users can export or restore the SQLite database through Android’s document picker, connect Google Drive for manual or scheduled backup/restore, and separately opt into web sync.
 
@@ -36,7 +36,7 @@ flowchart LR
 
 Room is the local write store and remains available without a network. Database backup uses a consistent SQLite snapshot for Google Drive; local export and restore use a user-selected document URI. Google Drive scheduling is handled by WorkManager and respects the selected frequency, network type, and battery constraint.
 
-Web sync is disabled by default. A caregiver can request an email magic link, exchange the returned code for a session, choose a family, and enable sync in Backup & Cloud. When enabled, WorkManager schedules a connected-network initial and periodic sync. Sync includes child profiles and feeding, sleep, milestone, and diaper records, including deletions and conflict review. Shared child histories are associated through the selected family. Turning sync off pauses transfers; it does not remove local records or ask the backend to delete its data.
+Web sync is disabled by default. A caregiver can request an email magic link, exchange the returned code for a session, choose a family, and enable sync in Backup & Cloud. When enabled, WorkManager schedules a connected-network initial and periodic sync. Sync includes child profiles and breastfeeding, Bottle, sleep, milestone, and diaper records, including deletions and conflict review. Shared child histories are associated through the selected family. Turning sync off pauses transfers; it does not remove local records or ask the backend to delete its data.
 
 `CloudSyncApi` is the Android HTTP client for the custom API. Its current endpoint groups include:
 
@@ -47,7 +47,9 @@ Web sync is disabled by default. A caregiver can request an email magic link, ex
 | Family membership and sharing | `/api/v1/families`, `/api/v1/family-invitations`, `/api/v1/child-share-requests` |
 | Milestone image upload | `/api/v1/uploads` |
 
-The service implementing these endpoints is not in this repository. `supabase/migrations/001_initial.sql` is a PostgreSQL-compatible schema draft for backend records; it does not provision a Supabase project or implement the API, authentication, access policies, or portal. Do not treat the old Supabase/Nuxt proposal as the deployed architecture.
+The service implementing these endpoints is not in this repository. `supabase/migrations/` contains PostgreSQL-compatible schema drafts for backend records; it does not provision a Supabase project or implement the API, authentication, access policies, or portal. Migration `002_bottle_feeding_and_notes.sql` adds the Bottle record shape and new note fields. Do not treat the old Supabase/Nuxt proposal as the deployed architecture.
+
+The sync client sends nullable `notes` fields on `feeding` and `sleep` records; null clears a note. Bottle records use kind `bottle` with `content` (`formula` or `pumped_milk`), positive `amount`, `unit` (`ml` or `oz`), `recordedAt`, nullable `pumpedAt`, and nullable `notes`; null clears an optional value. The external backend must accept these fields and kind before clients can sync them successfully.
 
 ## Build and release
 

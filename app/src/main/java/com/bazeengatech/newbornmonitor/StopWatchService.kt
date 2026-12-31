@@ -94,7 +94,7 @@ class StopWatchService : Service() {
                 handleExtend(extendSeconds)
             }
             ACTION_CHECK_COMPLETION -> checkAndHandleCountdownCompletion()
-            ACTION_STOP_AND_SAVE -> handleStopAndSave()
+            ACTION_STOP_AND_SAVE -> handleStopAndSave(intent?.getStringExtra(EXTRA_NOTES))
             ACTION_DISCARD -> handleDiscard()
             else -> {
                 if (currentType == null) {
@@ -310,7 +310,7 @@ class StopWatchService : Service() {
         TimerWidgetHelper.requestAllTimerWidgetsUpdate(this)
     }
 
-    private fun handleStopAndSave() {
+    private fun handleStopAndSave(notes: String?) {
         val snapshotType = currentType ?: run {
             stopSelf()
             return
@@ -345,15 +345,17 @@ class StopWatchService : Service() {
                         TimerSessionType.FEEDING -> {
                             val existing = db.breastFeedingRecordDao().getById(recordIdToFinalize.toInt())
                             if (existing != null) {
-                                existing.stopTime = savedStop
-                                db.breastFeedingRecordDao().update(existing)
+                                db.breastFeedingRecordDao().update(
+                                    existing.copy(stopTime = savedStop, notes = normalizeActivityNotes(notes))
+                                )
                             }
                         }
                         TimerSessionType.SLEEPING -> {
                             val existing = db.sleepingRecordDao().getById(recordIdToFinalize.toInt())
                             if (existing != null) {
-                                existing.stopTime = savedStop
-                                db.sleepingRecordDao().update(existing)
+                                db.sleepingRecordDao().update(
+                                    existing.copy(stopTime = savedStop, notes = normalizeActivityNotes(notes))
+                                )
                             }
                         }
                     }
@@ -797,6 +799,7 @@ class StopWatchService : Service() {
         const val EXTRA_BABY_ID = "EXTRA_BABY_ID"
         const val EXTRA_BABY_NAME = "EXTRA_BABY_NAME"
         const val EXTRA_BREAST_SIDE = "EXTRA_BREAST_SIDE"
+        const val EXTRA_NOTES = "EXTRA_NOTES"
 
         const val EXTRA_OPEN_FEEDING_BABY_ID = "extra_open_feeding_baby_id"
         const val EXTRA_OPEN_SLEEPING_BABY_ID = "extra_open_sleeping_baby_id"
@@ -891,9 +894,10 @@ class StopWatchService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
-        fun stopAndSaveSession(context: Context) {
+        fun stopAndSaveSession(context: Context, notes: String? = null) {
             val intent = Intent(context, StopWatchService::class.java).apply {
                 action = ACTION_STOP_AND_SAVE
+                if (notes != null) putExtra(EXTRA_NOTES, notes)
             }
             context.startService(intent)
         }

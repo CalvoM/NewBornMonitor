@@ -1,6 +1,7 @@
 package com.bazeengatech.newbornmonitor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +75,9 @@ fun SleepingScreen(
     val activeSession by StopWatchService.activeSession.collectAsState()
     val isSleepActive = activeSession.sessionType == TimerSessionType.SLEEPING
     val nurseryColors = LocalNurseryColors.current
+    var editingNotes by remember { mutableStateOf<SleepingRecord?>(null) }
+    var showSaveNotes by remember { mutableStateOf(false) }
+    var resumeAfterNoteCancel by remember { mutableStateOf(false) }
 
     val completedRecords = remember(records, activeSession.recordId, isSleepActive) {
         if (!isSleepActive || activeSession.recordId == null) {
@@ -128,9 +134,49 @@ fun SleepingScreen(
                     StopWatchService.resumeSession(context)
                 }
             },
-            onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+            onStopActiveTimer = {
+                resumeAfterNoteCancel = activeSession.isRunning
+                if (resumeAfterNoteCancel) StopWatchService.pauseSession(context)
+                showSaveNotes = true
+            },
             onExtendActiveTimer = { StopWatchService.extendSession(context) },
-            onStartSleep = onStartSleep
+            onStartSleep = onStartSleep,
+            onEditNotes = { editingNotes = it }
+        )
+    }
+
+    if (showSaveNotes) {
+        ActivityNotesDialog(
+            title = stringResource(R.string.sleep_note_title),
+            notesLabel = stringResource(R.string.activity_notes_label),
+            saveLabel = stringResource(R.string.save_session),
+            skipLabel = stringResource(R.string.skip_note),
+            onDismiss = {
+                showSaveNotes = false
+                if (resumeAfterNoteCancel) StopWatchService.resumeSession(context)
+            },
+            onSave = { notes ->
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context, notes)
+            },
+            onSkip = {
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context)
+            }
+        )
+    }
+
+    editingNotes?.let { record ->
+        ActivityNotesDialog(
+            title = stringResource(R.string.sleep_note_title),
+            notesLabel = stringResource(R.string.activity_notes_label),
+            saveLabel = stringResource(R.string.save_changes),
+            initialNotes = record.notes,
+            onDismiss = { editingNotes = null },
+            onSave = { notes ->
+                viewModel.updateNotes(record, notes)
+                editingNotes = null
+            }
         )
     }
 }
@@ -144,7 +190,8 @@ fun SleepingScreenContent(
     onToggleActivePause: () -> Unit = {},
     onExtendActiveTimer: () -> Unit = {},
     onStopActiveTimer: () -> Unit = {},
-    onStartSleep: () -> Unit = {}
+    onStartSleep: () -> Unit = {},
+    onEditNotes: (SleepingRecord) -> Unit = {}
 ) {
     val nurseryColors = LocalNurseryColors.current
 
@@ -195,7 +242,7 @@ fun SleepingScreenContent(
                     )
                 }
                 items(dayRecords, key = { it.id }) { record ->
-                    SleepRecordCard(record = record)
+                    SleepRecordCard(record = record, onEditNotes = { onEditNotes(record) })
                 }
             }
         }
@@ -203,12 +250,14 @@ fun SleepingScreenContent(
 }
 
 @Composable
-fun SleepRecordCard(record: SleepingRecord) {
+fun SleepRecordCard(record: SleepingRecord, onEditNotes: () -> Unit = {}) {
     val nurseryColors = LocalNurseryColors.current
     val duration = Duration.between(record.startTime, record.stopTime)
 
     NurseryCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditNotes),
         shape = MaterialTheme.shapes.medium
     ) {
         Row(
@@ -244,6 +293,12 @@ fun SleepRecordCard(record: SleepingRecord) {
                     text = formatTimeRange(record.startTime, record.stopTime),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = record.notes ?: stringResource(R.string.activity_tap_to_add_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (record.notes == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(

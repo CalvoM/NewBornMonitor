@@ -30,6 +30,20 @@ class Converters {
     fun dateToTimestamp(date: LocalDateTime?): String? {
         return date?.format(formatter)
     }
+
+    @TypeConverter
+    fun bottleContentFromString(value: String?): BottleContent? =
+        value?.let { runCatching { BottleContent.valueOf(it) }.getOrNull() }
+
+    @TypeConverter
+    fun bottleContentToString(value: BottleContent?): String? = value?.name
+
+    @TypeConverter
+    fun bottleAmountUnitFromString(value: String?): BottleAmountUnit? =
+        value?.let { runCatching { BottleAmountUnit.valueOf(it) }.getOrNull() }
+
+    @TypeConverter
+    fun bottleAmountUnitToString(value: BottleAmountUnit?): String? = value?.name
 }
 
 @SuppressLint("DefaultLocale")
@@ -123,9 +137,10 @@ fun greetingForHour(hour: Int): String = when (hour) {
         SleepingRecord::class,
         BreastFeedingRecord::class,
         MilestoneRecord::class,
-        DiaperChangeRecord::class
+        DiaperChangeRecord::class,
+        BottleFeedingRecord::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -135,6 +150,7 @@ abstract class NewBornDatabase : RoomDatabase() {
     abstract fun breastFeedingRecordDao(): BreastFeedingRecordDao
     abstract fun milestoneRecordDao(): MilestoneRecordDao
     abstract fun diaperChangeRecordDao(): DiaperChangeRecordDao
+    abstract fun bottleFeedingRecordDao(): BottleFeedingRecordDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -182,6 +198,27 @@ abstract class NewBornDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE newborn_breastfeeding_records ADD COLUMN notes TEXT")
+                db.execSQL("ALTER TABLE newborn_sleeping_records ADD COLUMN notes TEXT")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `newborn_bottle_feeding_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `babyId` INTEGER NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `recordedAt` TEXT NOT NULL,
+                        `pumpedAt` TEXT,
+                        `notes` TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var Instance: NewBornDatabase? = null
 
@@ -194,7 +231,7 @@ abstract class NewBornDatabase : RoomDatabase() {
                     context.applicationContext,
                     NewBornDatabase::class.java, "newborn_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { Instance = it }

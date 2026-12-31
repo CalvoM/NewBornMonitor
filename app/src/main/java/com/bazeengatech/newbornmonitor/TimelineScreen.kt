@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BabyChangingStation
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChildCare
+import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -114,7 +115,7 @@ fun TimelineScreenContent(
                 entries.filter { entry ->
                     when (selectedFilter) {
                         TimelineFilter.ALL -> true
-                        TimelineFilter.FEEDS -> entry is TimelineEntry.Feed
+                        TimelineFilter.FEEDS -> entry is TimelineEntry.Feed || entry is TimelineEntry.Bottle
                         TimelineFilter.SLEEP -> entry is TimelineEntry.Sleep
                         TimelineFilter.DIAPERS -> entry is TimelineEntry.DiaperChange
                         TimelineFilter.MILESTONES -> entry is TimelineEntry.Milestone
@@ -227,6 +228,7 @@ private fun TimelineRowItem(
     val nurseryColors = LocalNurseryColors.current
     val dotColor: Color = when (entry) {
         is TimelineEntry.Feed -> MaterialTheme.colorScheme.primary
+        is TimelineEntry.Bottle -> MaterialTheme.colorScheme.secondary
         is TimelineEntry.Sleep -> nurseryColors.sleepAccent
         is TimelineEntry.DiaperChange -> MaterialTheme.colorScheme.secondary
         is TimelineEntry.Milestone -> MaterialTheme.colorScheme.tertiary
@@ -318,6 +320,9 @@ fun TimelineEntryCard(entry: TimelineEntry) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        entry.record.notes?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 is TimelineEntry.Feed -> {
@@ -350,9 +355,59 @@ fun TimelineEntryCard(entry: TimelineEntry) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        entry.record.notes?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     SideBadge(side = entry.record.side)
+                }
+                is TimelineEntry.Bottle -> {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalDrink,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                R.string.bottle_amount_format,
+                                formatBottleAmount(entry.record.amount),
+                                stringResource(if (entry.record.unit == BottleAmountUnit.ML) R.string.bottle_unit_ml else R.string.bottle_unit_oz)
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        val bottleType = stringResource(
+                            if (entry.record.content == BottleContent.FORMULA) R.string.bottle_formula else R.string.bottle_pumped_milk
+                        )
+                        Text(
+                            text = stringResource(R.string.bottle_type_and_time, bottleType, formatClockTime(entry.record.recordedAt)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        entry.record.pumpedAt?.let { pumpedAt ->
+                            Text(
+                                text = stringResource(R.string.bottle_pumped_at_summary, formatDateTime(pumpedAt)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        entry.record.notes?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 is TimelineEntry.DiaperChange -> {
                     Box(

@@ -23,6 +23,10 @@ sealed class TimelineEntry {
         override val timestamp: LocalDateTime get() = record.startTime
     }
 
+    data class Bottle(val record: BottleFeedingRecord) : TimelineEntry() {
+        override val timestamp: LocalDateTime get() = record.recordedAt
+    }
+
     data class DiaperChange(val record: DiaperChangeRecord) : TimelineEntry() {
         override val timestamp: LocalDateTime get() = record.recordedAt
     }
@@ -37,7 +41,8 @@ class TimelineScreenViewModel(
     sleepingRepo: SleepingRecordRepository,
     feedingRepo: BreastFeedingRecordRepository,
     milestoneRepo: MilestoneRecordRepository,
-    diaperChangeRepo: DiaperChangeRecordRepository
+    diaperChangeRepo: DiaperChangeRecordRepository,
+    bottleRepo: BottleFeedingRecordRepository
 ) : ViewModel() {
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
@@ -48,11 +53,13 @@ class TimelineScreenViewModel(
                 sleepingRepo.getSleepingRecordsByBabyIdStream(babyId),
                 feedingRepo.getBreastFeedingRecordsByBabyIdStream(babyId),
                 milestoneRepo.getMilestoneRecordsStream(babyId),
-                diaperChangeRepo.getDiaperChangesByBabyIdStream(babyId)
-            ) { sleeps, feeds, milestones, diapers ->
+                diaperChangeRepo.getDiaperChangesByBabyIdStream(babyId),
+                bottleRepo.getBottleRecordsByBabyIdStream(babyId)
+            ) { sleeps, feeds, milestones, diapers, bottles ->
                 val allEntries = mutableListOf<TimelineEntry>()
                 allEntries.addAll(sleeps.map { TimelineEntry.Sleep(it) })
                 allEntries.addAll(feeds.map { TimelineEntry.Feed(it) })
+                allEntries.addAll(bottles.map { TimelineEntry.Bottle(it) })
                 allEntries.addAll(milestones.map { TimelineEntry.Milestone(it) })
                 allEntries.addAll(diapers.map { TimelineEntry.DiaperChange(it) })
 

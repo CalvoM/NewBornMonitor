@@ -5,6 +5,18 @@ Write release notes for parents and caregivers. Use plain language and explain b
 Before pushing a `vX.Y.Z` tag, add a `## [X.Y.Z] - YYYY-MM-DD` section with the release notes. Keep the sections that apply; remove empty sections and template prompts. Make each bullet specific enough that someone can understand the change without knowing the code or issue number. The GitHub release workflow reads this file from `docs/CHANGELOG.md` and publishes the matching version section.
 
 
+## [1.1.3] - 2026-12-31
+
+### What's new
+- Bottle feeding logs let you record formula or pumped milk, the amount in mL or oz, when the bottle was fed, and optionally when pumped milk was expressed.
+- Breastfeeding and sleep sessions now support optional notes when saving or later from history.
+
+### Improvements
+- Bottle feeds appear with breastfeeding in Feeding history, the timeline, and daily feed counts.
+
+### Important notes
+- Web sync for Bottle feeds and the new notes requires a backend that supports the updated sync fields and Bottle record type.
+
 ## [1.1.2] - 2026-12-30
 
 ### What's new

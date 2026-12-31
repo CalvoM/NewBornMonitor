@@ -21,7 +21,8 @@ data class SleepingRecord(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val babyId: Int,
     @ColumnInfo(name="startTime") val startTime: LocalDateTime,
-    @ColumnInfo(name="stopTime") var stopTime: LocalDateTime
+    @ColumnInfo(name="stopTime") var stopTime: LocalDateTime,
+    val notes: String? = null
 )
 
 data class BabyWithSleepingRecord(

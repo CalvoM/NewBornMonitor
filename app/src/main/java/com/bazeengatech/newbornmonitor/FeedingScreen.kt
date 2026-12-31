@@ -1,6 +1,7 @@
 package com.bazeengatech.newbornmonitor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TipsAndUpdates
@@ -31,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,17 +73,24 @@ fun FeedingScreen(
     viewModel: FeedingScreenViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
-    val records by viewModel.groupedRecords.collectAsState()
-    val lastFeed by viewModel.lastFeed.collectAsState()
+    val records by viewModel.groupedEntries.collectAsState()
+    val lastBreastfeeding by viewModel.lastBreastfeeding.collectAsState()
     val activeSession by StopWatchService.activeSession.collectAsState()
     val isFeedActive = activeSession.sessionType == TimerSessionType.FEEDING
+    var showBottleDialog by remember { mutableStateOf(false) }
+    var editingBottle by remember { mutableStateOf<BottleFeedingRecord?>(null) }
+    var editingBreastfeeding by remember { mutableStateOf<BreastFeedingRecord?>(null) }
+    var showSaveNotes by remember { mutableStateOf(false) }
+    var resumeAfterNoteCancel by remember { mutableStateOf(false) }
 
     val completedRecords = remember(records, activeSession.recordId, isFeedActive) {
         if (!isFeedActive || activeSession.recordId == null) {
             records
         } else {
             records.mapValues { (_, list) ->
-                list.filter { it.id.toLong() != activeSession.recordId }
+                list.filterNot {
+                    it is FeedingHistoryEntry.Breastfeeding && it.record.id.toLong() == activeSession.recordId
+                }
             }.filterValues { it.isNotEmpty() }
         }
     }
@@ -94,7 +105,10 @@ fun FeedingScreen(
             )
         },
         floatingActionButton = {
-            if (completedRecords.isNotEmpty() || isFeedActive) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ExtendedFloatingActionButton(
                     onClick = onStartFeeding,
                     icon = {
@@ -114,13 +128,26 @@ fun FeedingScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = MaterialTheme.shapes.medium
                 )
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        editingBottle = null
+                        showBottleDialog = true
+                    },
+                    icon = { Icon(Icons.Default.LocalDrink, contentDescription = null) },
+                    text = { Text(stringResource(R.string.log_bottle)) },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialTheme.shapes.medium
+                )
             }
         }
     ) { innerPadding ->
         FeedingScreenContent(
             modifier = modifier.padding(innerPadding),
-            groupedRecords = completedRecords,
-            lastFeed = lastFeed?.takeIf { !isFeedActive || it.id.toLong() != activeSession.recordId },
+            groupedEntries = completedRecords,
+            lastBreastfeeding = lastBreastfeeding?.takeIf {
+                !isFeedActive || it.id.toLong() != activeSession.recordId
+            },
             activeSession = activeSession.takeIf { isFeedActive },
             onOpenActiveTimer = onStartFeeding,
             onToggleActivePause = {
@@ -130,9 +157,63 @@ fun FeedingScreen(
                     StopWatchService.resumeSession(context)
                 }
             },
-            onStopActiveTimer = { StopWatchService.stopAndSaveSession(context) },
+            onStopActiveTimer = {
+                resumeAfterNoteCancel = activeSession.isRunning
+                if (resumeAfterNoteCancel) StopWatchService.pauseSession(context)
+                showSaveNotes = true
+            },
             onExtendActiveTimer = { StopWatchService.extendSession(context) },
-            onStartFeeding = onStartFeeding
+            onStartFeeding = onStartFeeding,
+            onEditBreastfeedingNotes = { editingBreastfeeding = it },
+            onEditBottle = { editingBottle = it; showBottleDialog = true }
+        )
+    }
+
+    if (showSaveNotes) {
+        ActivityNotesDialog(
+            title = stringResource(R.string.feeding_note_title),
+            notesLabel = stringResource(R.string.activity_notes_label),
+            saveLabel = stringResource(R.string.save_session),
+            skipLabel = stringResource(R.string.skip_note),
+            onDismiss = {
+                showSaveNotes = false
+                if (resumeAfterNoteCancel) StopWatchService.resumeSession(context)
+            },
+            onSave = { notes ->
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context, notes)
+            },
+            onSkip = {
+                showSaveNotes = false
+                StopWatchService.stopAndSaveSession(context)
+            }
+        )
+    }
+
+    editingBreastfeeding?.let { record ->
+        ActivityNotesDialog(
+            title = stringResource(R.string.feeding_note_title),
+            notesLabel = stringResource(R.string.activity_notes_label),
+            saveLabel = stringResource(R.string.save_changes),
+            initialNotes = record.notes,
+            onDismiss = { editingBreastfeeding = null },
+            onSave = { notes ->
+                viewModel.updateBreastfeedingNotes(record, notes)
+                editingBreastfeeding = null
+            }
+        )
+    }
+
+    if (showBottleDialog) {
+        BottleFeedingDialog(
+            babyId = viewModel.babyId,
+            initialRecord = editingBottle,
+            onDismiss = { showBottleDialog = false; editingBottle = null },
+            onSave = { record ->
+                if (editingBottle == null) viewModel.addBottle(record) else viewModel.updateBottle(record)
+                showBottleDialog = false
+                editingBottle = null
+            }
         )
     }
 }
@@ -140,16 +221,18 @@ fun FeedingScreen(
 @Composable
 fun FeedingScreenContent(
     modifier: Modifier = Modifier,
-    groupedRecords: Map<LocalDate, List<BreastFeedingRecord>>,
-    lastFeed: BreastFeedingRecord? = null,
+    groupedEntries: Map<LocalDate, List<FeedingHistoryEntry>>,
+    lastBreastfeeding: BreastFeedingRecord? = null,
     activeSession: ActiveTimerSnapshot? = null,
     onOpenActiveTimer: () -> Unit = {},
     onToggleActivePause: () -> Unit = {},
     onExtendActiveTimer: () -> Unit = {},
     onStopActiveTimer: () -> Unit = {},
-    onStartFeeding: () -> Unit = {}
+    onStartFeeding: () -> Unit = {},
+    onEditBreastfeedingNotes: (BreastFeedingRecord) -> Unit = {},
+    onEditBottle: (BottleFeedingRecord) -> Unit = {}
 ) {
-    if (groupedRecords.isEmpty() && activeSession == null) {
+    if (groupedEntries.isEmpty() && activeSession == null) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -182,27 +265,44 @@ fun FeedingScreenContent(
                 }
             }
 
-            lastFeed?.let { latest ->
+            lastBreastfeeding?.let { latest ->
                 item(key = "next_side_banner") {
                     NextSideBanner(lastFeed = latest)
                 }
             }
 
-            groupedRecords.forEach { (date, dayRecords) ->
-                val totalMillis = dayRecords.sumOf {
-                    Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L)
+            groupedEntries.forEach { (date, dayEntries) ->
+                val totalMillis = dayEntries.sumOf { entry ->
+                    (entry as? FeedingHistoryEntry.Breastfeeding)?.record?.let {
+                        Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L)
+                    } ?: 0L
                 }
-                val summaryText = "${dayRecords.size} • ${formatCompactDuration(Duration.ofMillis(totalMillis))}"
-
                 item(key = "header_$date") {
                     NurserySectionHeader(
                         title = formatRelativeDate(date),
-                        summary = summaryText,
+                        summary = if (totalMillis > 0L) {
+                            stringResource(
+                                R.string.feeding_day_summary,
+                                dayEntries.size,
+                                formatCompactDuration(Duration.ofMillis(totalMillis))
+                            )
+                        } else {
+                            stringResource(R.string.feeding_day_count, dayEntries.size)
+                        },
                         accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
-                items(dayRecords, key = { it.id }) { record ->
-                    FeedingRecordCard(record = record)
+                items(dayEntries, key = { it.stableKey }) { entry ->
+                    when (entry) {
+                        is FeedingHistoryEntry.Breastfeeding -> FeedingRecordCard(
+                            record = entry.record,
+                            onEditNotes = { onEditBreastfeedingNotes(entry.record) }
+                        )
+                        is FeedingHistoryEntry.Bottle -> BottleFeedingRecordCard(
+                            record = entry.record,
+                            onClick = { onEditBottle(entry.record) }
+                        )
+                    }
                 }
             }
         }
@@ -268,7 +368,10 @@ private fun NextSideBanner(lastFeed: BreastFeedingRecord) {
 }
 
 @Composable
-fun FeedingRecordCard(record: BreastFeedingRecord) {
+fun FeedingRecordCard(
+    record: BreastFeedingRecord,
+    onEditNotes: () -> Unit = {}
+) {
     val duration = Duration.between(record.startTime, record.stopTime)
     val isLeft = record.side == BreastSide.LEFT
     val iconBg = if (isLeft) {
@@ -283,7 +386,9 @@ fun FeedingRecordCard(record: BreastFeedingRecord) {
     }
 
     NurseryCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditNotes),
         shape = MaterialTheme.shapes.medium
     ) {
         Row(
@@ -320,12 +425,85 @@ fun FeedingRecordCard(record: BreastFeedingRecord) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = record.notes ?: stringResource(R.string.activity_tap_to_add_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (record.notes == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Spacer(modifier = Modifier.width(8.dp))
             SideBadge(side = record.side)
         }
     }
 }
+
+@Composable
+private fun BottleFeedingRecordCard(
+    record: BottleFeedingRecord,
+    onClick: () -> Unit
+) {
+    val bottleType = stringResource(
+        if (record.content == BottleContent.FORMULA) R.string.bottle_formula else R.string.bottle_pumped_milk
+    )
+    NurseryCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.LocalDrink,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(10.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        R.string.bottle_amount_format,
+                        formatBottleAmount(record.amount),
+                        stringResource(if (record.unit == BottleAmountUnit.ML) R.string.bottle_unit_ml else R.string.bottle_unit_oz)
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.bottle_type_and_time, bottleType, formatClockTime(record.recordedAt)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (record.pumpedAt != null) {
+                    Text(
+                        text = stringResource(R.string.bottle_pumped_at_summary, formatDateTime(record.pumpedAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = record.notes ?: stringResource(R.string.activity_tap_to_edit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (record.notes == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+fun formatBottleAmount(amount: Double): String =
+    if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
 
 @Preview(name = "Feeding List (Day)", showSystemUi = true)
 @Composable
@@ -339,8 +517,9 @@ private fun FeedingScreenLightPreview() {
         Scaffold(topBar = { NurseryTopAppBar(title = "Feeding", onNavigateBack = {}) }) { padding ->
             FeedingScreenContent(
                 modifier = Modifier.padding(padding),
-                groupedRecords = sample.groupBy { it.startTime.toLocalDate() },
-                lastFeed = sample.first()
+                groupedEntries = sample.map(FeedingHistoryEntry::Breastfeeding)
+                    .groupBy { it.timestamp.toLocalDate() },
+                lastBreastfeeding = sample.first()
             )
         }
     }
@@ -353,7 +532,7 @@ private fun FeedingScreenEmptyDarkPreview() {
         Scaffold(topBar = { NurseryTopAppBar(title = "Feeding", onNavigateBack = {}) }) { padding ->
             FeedingScreenContent(
                 modifier = Modifier.padding(padding),
-                groupedRecords = emptyMap()
+                groupedEntries = emptyMap()
             )
         }
     }

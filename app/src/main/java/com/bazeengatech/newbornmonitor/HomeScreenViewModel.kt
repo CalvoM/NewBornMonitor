@@ -19,6 +19,7 @@ import java.time.LocalDateTime
 data class HomeSummary(
     val lastFeedTime: LocalDateTime? = null,
     val lastFeedSide: BreastSide? = null,
+    val lastBottleContent: BottleContent? = null,
     val feedsToday: Int = 0,
     val sleepTodayDuration: Duration = Duration.ZERO,
     val lastDiaperTime: LocalDateTime? = null,
@@ -39,7 +40,8 @@ class HomeScreenViewModel(
     private val breastFeedingRecordRepository: BreastFeedingRecordRepository,
     private val sleepingRecordRepository: SleepingRecordRepository,
     private val milestoneRecordRepository: MilestoneRecordRepository,
-    private val diaperChangeRecordRepository: DiaperChangeRecordRepository
+    private val diaperChangeRecordRepository: DiaperChangeRecordRepository,
+    private val bottleFeedingRecordRepository: BottleFeedingRecordRepository
 ) : AndroidViewModel(application) {
     private val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
@@ -67,19 +69,26 @@ class HomeScreenViewModel(
         combine(
             breastFeedingRecordRepository.getBreastFeedingRecordsByBabyIdStream(babyId),
             sleepingRecordRepository.getSleepingRecordsByBabyIdStream(babyId),
-            diaperChangeRecordRepository.getDiaperChangesByBabyIdStream(babyId)
-        ) { feeds, sleeps, diapers ->
+            diaperChangeRecordRepository.getDiaperChangesByBabyIdStream(babyId),
+            bottleFeedingRecordRepository.getBottleRecordsByBabyIdStream(babyId)
+        ) { feeds, sleeps, diapers, bottles ->
             val today = LocalDate.now()
-            val latestFeed = feeds.maxByOrNull { it.startTime }
-            val feedsToday = feeds.count { it.startTime.toLocalDate() == today }
+            val latestBreastFeed = feeds.maxByOrNull { it.startTime }
+            val latestBottle = bottles.maxByOrNull { it.recordedAt }
+            val latestBottleIsNewest = latestBottle != null &&
+                (latestBreastFeed == null || latestBottle.recordedAt.isAfter(latestBreastFeed.startTime))
+            val latestFeedTime = if (latestBottleIsNewest) latestBottle.recordedAt else latestBreastFeed?.startTime
+            val feedsToday = feeds.count { it.startTime.toLocalDate() == today } +
+                bottles.count { it.recordedAt.toLocalDate() == today }
             val totalSleepTodayMillis = sleeps
                 .filter { it.startTime.toLocalDate() == today }
                 .sumOf { Duration.between(it.startTime, it.stopTime).toMillis().coerceAtLeast(0L) }
             val latestDiaper = diapers.maxByOrNull { it.recordedAt }
             val diapersToday = countDiaperChangesOnDate(diapers, today)
             HomeSummary(
-                lastFeedTime = latestFeed?.startTime,
-                lastFeedSide = latestFeed?.side,
+                lastFeedTime = latestFeedTime,
+                lastFeedSide = latestBreastFeed?.side,
+                lastBottleContent = latestBottle?.content.takeIf { latestBottleIsNewest },
                 feedsToday = feedsToday,
                 sleepTodayDuration = Duration.ofMillis(totalSleepTodayMillis),
                 lastDiaperTime = latestDiaper?.recordedAt,
@@ -161,6 +170,7 @@ class HomeScreenViewModel(
             sleepingRecordRepository.deleteByBabyId(baby.id)
             milestoneRecordRepository.deleteByBabyId(baby.id)
             diaperChangeRecordRepository.deleteByBabyId(baby.id)
+            bottleFeedingRecordRepository.deleteByBabyId(baby.id)
             babyRepository.deleteBaby(baby)
             DiaperChangeWidgetProvider.requestUpdate(getApplication())
             TimerWidgetHelper.requestAllTimerWidgetsUpdate(getApplication())

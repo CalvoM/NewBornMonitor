@@ -528,18 +528,28 @@ private fun DailySnapshotCard(summary: HomeSummary) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (summary.lastFeedTime != null && summary.lastFeedSide != null) {
+                if (summary.lastFeedTime != null) {
                     Text(
                         text = formatTimeAgo(summary.lastFeedTime),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SideBadge(side = summary.lastFeedSide)
+                    summary.lastBottleContent?.let { content ->
+                        Text(
+                            text = stringResource(
+                                if (content == BottleContent.FORMULA) R.string.bottle_formula else R.string.bottle_pumped_milk
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    } ?: summary.lastFeedSide?.let { side ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SideBadge(side = side)
+                        }
                     }
                     summary.suggestedNextSide?.let { nextSide ->
                         val nextLabel = if (nextSide == BreastSide.LEFT) {

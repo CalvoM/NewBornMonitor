@@ -21,4 +21,12 @@ class SleepingScreenViewModel(
         .filterNotNull()
         .map { records -> records.groupBy { it.startTime.toLocalDate() } }
         .stateIn(scope = viewModelScope, SharingStarted.WhileSubscribed(0), emptyMap())
+
+    fun updateNotes(record: SleepingRecord, notes: String?) {
+        viewModelScope.launch {
+            sleepingRecordRepository.updateSleepingRecord(
+                record.copy(notes = normalizeActivityNotes(notes))
+            )
+        }
+    }
 }

@@ -19,6 +19,8 @@ interface RemoteSyncRepository {
     suspend fun uploadSleepingRecord(record: SleepingRecord): Result<Unit>
     suspend fun fetchFeedingRecords(babyId: Int, since: LocalDateTime?): Result<List<BreastFeedingRecord>>
     suspend fun uploadFeedingRecord(record: BreastFeedingRecord): Result<Unit>
+    suspend fun fetchBottleRecords(babyId: Int): Result<List<BottleFeedingRecord>>
+    suspend fun uploadBottleRecord(record: BottleFeedingRecord): Result<Unit>
     suspend fun fetchMilestoneRecords(babyId: Int, since: LocalDateTime?): Result<List<MilestoneRecord>>
     suspend fun uploadMilestoneRecord(record: MilestoneRecord): Result<Unit>
     suspend fun deleteRecord(kind: String, babyId: Int, localId: Int): Result<Unit>
@@ -105,7 +107,13 @@ class HttpRemoteSyncRepository(
 
     override suspend fun fetchSleepingRecords(babyId: Int, since: LocalDateTime?) = runCatching {
         fetchRecords(babyId, "sleep") { id, baby, record ->
-            SleepingRecord(id, baby, parseTime(record.getString("startTime")), parseTime(record.getString("stopTime")))
+            SleepingRecord(
+                id,
+                baby,
+                parseTime(record.getString("startTime")),
+                parseTime(record.getString("stopTime")),
+                record.optString("notes").takeUnless { it.isBlank() || it == "null" }
+            )
         }
     }
 
@@ -122,20 +130,66 @@ class HttpRemoteSyncRepository(
     }
 
     override suspend fun uploadSleepingRecord(record: SleepingRecord) = runCatching {
-        val payload = JSONObject().put("startTime", toIso(record.startTime)).put("stopTime", toIso(record.stopTime))
+        val payload = JSONObject()
+            .put("startTime", toIso(record.startTime))
+            .put("stopTime", toIso(record.stopTime))
+            .put("notes", record.notes ?: JSONObject.NULL)
         push("sleep", record.babyId, record.id, payload)
     }
 
     override suspend fun fetchFeedingRecords(babyId: Int, since: LocalDateTime?) = runCatching {
         fetchRecords(babyId, "feeding") { id, baby, record ->
             val side = runCatching { BreastSide.valueOf(record.optString("side", "left").uppercase(Locale.ROOT)) }.getOrDefault(BreastSide.LEFT)
-            BreastFeedingRecord(id, baby, parseTime(record.getString("startTime")), parseTime(record.getString("stopTime")), side)
+            BreastFeedingRecord(
+                id,
+                baby,
+                parseTime(record.getString("startTime")),
+                parseTime(record.getString("stopTime")),
+                side,
+                record.optString("notes").takeUnless { it.isBlank() || it == "null" }
+            )
         }
     }
 
     override suspend fun uploadFeedingRecord(record: BreastFeedingRecord) = runCatching {
-        val payload = JSONObject().put("startTime", toIso(record.startTime)).put("stopTime", toIso(record.stopTime)).put("side", record.side.name.lowercase(Locale.ROOT))
+        val payload = JSONObject()
+            .put("startTime", toIso(record.startTime))
+            .put("stopTime", toIso(record.stopTime))
+            .put("side", record.side.name.lowercase(Locale.ROOT))
+            .put("notes", record.notes ?: JSONObject.NULL)
         push("feeding", record.babyId, record.id, payload)
+    }
+
+    override suspend fun fetchBottleRecords(babyId: Int) = runCatching {
+        fetchRecords(babyId, "bottle") { id, baby, record ->
+            val content = runCatching { BottleContent.valueOf(record.optString("content", "FORMULA").uppercase(Locale.ROOT)) }
+                .getOrDefault(BottleContent.FORMULA)
+            val unit = runCatching { BottleAmountUnit.valueOf(record.optString("unit", "ML").uppercase(Locale.ROOT)) }
+                .getOrDefault(BottleAmountUnit.ML)
+            val pumpedAtValue = record.optString("pumpedAt")
+            BottleFeedingRecord(
+                id = id,
+                babyId = baby,
+                content = content,
+                amount = record.optDouble("amount", 0.0),
+                unit = unit,
+                recordedAt = parseTime(record.getString("recordedAt")),
+                pumpedAt = pumpedAtValue.takeUnless { it.isBlank() || it == "null" }?.let(::parseTime),
+                notes = record.optString("notes").takeUnless { it.isBlank() || it == "null" }
+            )
+        }.filter { isValidBottleAmount(it.amount) }
+    }
+
+    override suspend fun uploadBottleRecord(record: BottleFeedingRecord) = runCatching {
+        if (!isValidBottleAmount(record.amount)) throw IllegalArgumentException("Bottle amount must be greater than zero.")
+        val payload = JSONObject()
+            .put("content", record.content.name.lowercase(Locale.ROOT))
+            .put("amount", record.amount)
+            .put("unit", record.unit.name.lowercase(Locale.ROOT))
+            .put("recordedAt", toIso(record.recordedAt))
+            .put("pumpedAt", record.pumpedAt?.let(::toIso) ?: JSONObject.NULL)
+            .put("notes", record.notes ?: JSONObject.NULL)
+        push("bottle", record.babyId, record.id, payload)
     }
 
     override suspend fun fetchMilestoneRecords(babyId: Int, since: LocalDateTime?) = runCatching {
