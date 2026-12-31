@@ -2,7 +2,7 @@
 
 Write release notes for parents and caregivers. Use plain language and explain both what changed and why it helps. Name the feature families will recognize, describe the visible result, and include any step they need to take. Leave out internal implementation details unless they change how someone uses the app.
 
-Before pushing a `vX.Y.Z` tag, replace the `[Unreleased]` heading with the matching version and release date. Keep the sections that apply; remove empty sections and template prompts. Make each bullet specific enough that someone can understand the change without knowing the code or issue number.
+Before pushing a `vX.Y.Z` tag, add a `## [X.Y.Z] - YYYY-MM-DD` section with the release notes. Keep the sections that apply; remove empty sections and template prompts. Make each bullet specific enough that someone can understand the change without knowing the code or issue number. The GitHub release workflow reads this file from `docs/CHANGELOG.md` and publishes the matching version section.
 
 
 ## [1.1.2] - 2026-12-30

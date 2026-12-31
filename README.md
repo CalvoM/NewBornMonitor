@@ -1,46 +1,32 @@
-# 👶🏾 Newborn Monitor
+# NewBorn Monitor
 
-This is an app to help parents/caretakers of newborns to monitor the progress of their little ones.
+NewBorn Monitor is an offline-first Android app for parents and caregivers to keep a shared record of a child’s daily care. It stores records on the device and can optionally sync them to a web backend for family sharing.
 
-### Storage and sync
+## What the app does
 
-Room on the phone is always available and remains the local write store. Phone-file backup and Google Drive backup/restore are independent of web cloud sync. To share records with the portal, open **Backup & Cloud**, sign in with an email link, then turn on **Optional web cloud sync**. Cloud sync runs when connected; disabling it pauses transfer without removing local or server data. Conflicts can be reviewed from the same screen.
+- Keeps profiles for multiple children and lets caregivers switch between them.
+- Records feeding, sleep, diaper changes, milestones, and photos, with a combined activity timeline.
+- Runs feeding and sleep stopwatch or countdown sessions in a foreground service, with home-screen widgets.
+- Supports local database backup and restore, Google Drive backup and restore, and optional web sync with family and child sharing.
+- Offers dark mode and checks GitHub Releases for APK updates.
 
-Backup & Cloud settings also let signed-in users select a family space, create families, invite members, accept invitations, and request or approve child sharing. Sync matches shared children within the selected family and keeps each child’s activity history separate.
+Room is the app’s local source of truth. Cloud sync is optional and separate from device and Google Drive backups. The web backend is a custom API configured when the APK is built; this repository contains its Android client and a SQL schema draft, but not the backend service or a web portal.
 
-The backend URL is fixed into each APK at build time. Release builds require the \`WEB_API_BASE_URL\` Gradle property; users cannot change it in the running app:
+## Build
 
-\`\`\`sh
-./gradlew assembleRelease -PWEB_API_BASE_URL=https://api.example.com
-\`\`\`
+The project uses Android Gradle Plugin and JDK 17. Open it in Android Studio or build a debug APK from the repository root:
 
-The GitHub Actions \`WEB_API_BASE_URL\` secret must be an HTTPS URL with a valid certificate. Android blocks cleartext HTTP in release apps, and release builds now fail early when this property uses HTTP. For an IP-only backend, put a trusted HTTPS reverse proxy in front of it and configure the secret with that hostname.\n\nDebug builds default to \`http://10.0.2.2:8000\` for the Android emulator. Override it with the same property when building against another development server.
+```sh
+./gradlew assembleDebug
+```
 
-## GitHub APK releases and updates
+Debug builds use `http://10.0.2.2:8000` for the Android emulator by default. To use another development backend, pass `-PWEB_API_BASE_URL=<url>`. Release builds require an HTTPS `WEB_API_BASE_URL` and signing configuration; see [release and configuration notes](docs/ARCH.md#build-and-release).
 
-Create a stable release by pushing a tag in `v<major>.<minor>.<patch>` format, for example `v1.2.3`. The release workflow builds a signed `app-release.apk`, assigns an Android version code from the tag, and attaches the APK to the GitHub Release. Keep the configured release keystore and signing secrets unchanged so existing installs can update in place.
+## Documentation
 
-On startup, release builds check the latest public GitHub Release. When a newer version is found, users can choose **Update now** or **Later**. Android handles the final APK installation and may ask the user to allow installs from this app and confirm the install.
+- [Architecture and operating notes](docs/ARCH.md) — app structure, data, sync, backups, and releases.
+- [Project progress](docs/PROGRESS.md) — what is implemented in this repository and known boundaries.
+- [Plan](docs/PLAN.md) — current roadmap status and next planning inputs.
+- [Changelog](docs/CHANGELOG.md) — user-facing release notes and release-note editing guidance.
 
-## 💡 Origin of idea
-
-After the delivery of our little one, we created a drive folder with all memories/milestones
-of our little one, we needed a way of tracking the baby's activities such as: feeding and sleeping.
-I took that as a challenge and a project worth working on, thus the app. First thing...I had to learn
-android development and boy it has been a journey.
-
-## 🎯 Deliverables
-
-### 🚀 v1
-- [x] Capture and display sleeping time/duration.
-- [x] Capture and display feeding time and details.
-- [ ] Capture and display milestones and memories with their details.
-- [ ] Run the sleeping and feeding timer in the foreground.
-- [ ] Back up the activities and details in DB.
-- [ ] Restore from back-up of the DB.
-
-### 🚀 v2 (Hopeful version)
-- [ ] Offer cloud backup/storage.
-- [ ] Web portal to display cloud storage/backup.
-- [ ] Web portal for DB backed up.
-- [ ] Show activities in a timeline 
+For a fast orientation, read this page and the opening sections of [Architecture](docs/ARCH.md). The detailed references are available when you need implementation or operational context.

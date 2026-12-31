@@ -101,8 +101,8 @@ jobs:
             END {
               if (!found) exit 1
             }
-          ' CHANGELOG.md > "$notes_file"; then
-            echo "::error::No changelog entry found for v${version_name}. Add a '## [${version_name}] - YYYY-MM-DD' section to CHANGELOG.md before tagging."
+          ' docs/CHANGELOG.md > "$notes_file"; then
+            echo "::error::No changelog entry found for v${version_name}. Add a '## [${version_name}] - YYYY-MM-DD' section to docs/CHANGELOG.md before tagging."
             exit 1
           fi
 
