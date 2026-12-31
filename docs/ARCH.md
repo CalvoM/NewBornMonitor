@@ -30,6 +30,7 @@ flowchart LR
 - **Child setup and switching:** caregivers can create, select, and manage child profiles.
 - **Care records:** breastfeeding sessions and their optional notes, sleep sessions and notes, Bottle feeds (formula or pumped milk with amount and unit), diaper changes, milestones, and optional photos are recorded locally. A pumped-milk Bottle can include a separate optional pump date and time. Feeding, sleep, and diaper records are grouped for browsing; the timeline combines activity types chronologically.
 - **Timers:** `StopWatchService` owns the active feeding or sleep session. It supports stopwatch and countdown modes, pause/resume, extension, completion alerts, persistent state, and updates to the related Room record. Home-screen widgets can start or control supported sessions and log diaper changes.
+- **Activity reminders:** optional local one-shot notifications can prompt for a feed, sleep, or diaper check after editable per-child intervals. They use the latest local activity records and do not repeat until another activity is logged. Suggested defaults are 3 hours for feeds, 1 hour awake for sleep, and 3 hours for diaper checks; these are prompts and can be disabled or adjusted.
 - **Backup & Cloud:** users can export or restore the SQLite database through Android’s document picker, connect Google Drive for manual or scheduled backup/restore, and separately opt into web sync.
 
 ## Storage, backup, and sync

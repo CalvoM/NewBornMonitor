@@ -214,6 +214,7 @@ class StopWatchService : Service() {
                     )
                 }
                 currentRecordId = insertedId.takeIf { it > 0L }
+                ActivityReminderScheduler.refreshForBaby(applicationContext, baby.id)
                 persistCurrentState()
                 publishSnapshot()
                 updateNotification()
@@ -329,6 +330,7 @@ class StopWatchService : Service() {
         }
         val finalElapsedSeconds = clampedElapsedMs / 1000L
         val recordIdToFinalize = currentRecordId
+        val babyIdToRefresh = currentBabyId
         val recordStart = startTime ?: LocalDateTime.now()
         val savedStop = computeSavedStopTime(recordStart, finalElapsedSeconds)
 
@@ -360,6 +362,7 @@ class StopWatchService : Service() {
                         }
                     }
                 }
+                babyIdToRefresh?.let { ActivityReminderScheduler.refreshForBaby(applicationContext, it) }
                 TimerWidgetHelper.requestAllTimerWidgetsUpdate(applicationContext)
                 stopSelf()
             }
@@ -372,6 +375,7 @@ class StopWatchService : Service() {
             return
         }
         val recordIdToDelete = currentRecordId
+        val babyIdToRefresh = currentBabyId
         timerJob?.cancel()
         cancelCompletionAlarm()
         dismissCompletionAlert()
@@ -388,6 +392,7 @@ class StopWatchService : Service() {
                             db.sleepingRecordDao().deleteById(recordIdToDelete.toInt())
                     }
                 }
+                babyIdToRefresh?.let { ActivityReminderScheduler.refreshForBaby(applicationContext, it) }
                 TimerWidgetHelper.requestAllTimerWidgetsUpdate(applicationContext)
                 stopSelf()
             }

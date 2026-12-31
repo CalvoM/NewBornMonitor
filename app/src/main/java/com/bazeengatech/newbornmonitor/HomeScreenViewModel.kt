@@ -110,6 +110,9 @@ class HomeScreenViewModel(
                 notes = null
             )
             val newId = diaperChangeRecordRepository.insertRecord(record)
+            ActivityReminderScheduler.reschedule(
+                getApplication(), activeId, ActivityReminderType.DIAPER, record.recordedAt
+            )
             DiaperChangeWidgetProvider.requestUpdate(getApplication())
             onLogged(record.copy(id = newId.toInt()))
         }

@@ -1,7 +1,8 @@
 package com.bazeengatech.newbornmonitor
 
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,10 +31,11 @@ sealed class FeedingHistoryEntry {
 }
 
 class FeedingScreenViewModel(
+    application: Application,
     savedStateHandle: SavedStateHandle,
     private val breastFeedingRecordRepository: BreastFeedingRecordRepository,
     private val bottleFeedingRecordRepository: BottleFeedingRecordRepository
-) : ViewModel() {
+) : AndroidViewModel(application) {
     val babyId: Int = checkNotNull(savedStateHandle["babyID"])
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,6 +67,9 @@ class FeedingScreenViewModel(
             val id = bottleFeedingRecordRepository.addBottleRecord(
                 record.copy(notes = normalizeActivityNotes(record.notes))
             )
+            if (id > 0L) ActivityReminderScheduler.reschedule(
+                getApplication(), record.babyId, ActivityReminderType.FEED, record.recordedAt
+            )
             if (id > 0L) onSaved(record.copy(id = id.toInt()))
         }
     }
@@ -75,6 +80,7 @@ class FeedingScreenViewModel(
             bottleFeedingRecordRepository.updateBottleRecord(
                 record.copy(notes = normalizeActivityNotes(record.notes))
             )
+            ActivityReminderScheduler.refreshForBaby(getApplication(), record.babyId)
         }
     }
 

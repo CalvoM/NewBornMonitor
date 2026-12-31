@@ -5,6 +5,15 @@ Write release notes for parents and caregivers. Use plain language and explain b
 Before pushing a `vX.Y.Z` tag, add a `## [X.Y.Z] - YYYY-MM-DD` section with the release notes. Keep the sections that apply; remove empty sections and template prompts. Make each bullet specific enough that someone can understand the change without knowing the code or issue number. The GitHub release workflow reads this file from `docs/CHANGELOG.md` and publishes the matching version section.
 
 
+## [1.1.4] - 2026-12-31
+
+### What's new
+- Optional activity reminders can gently prompt you to consider a feed, sleep, or diaper check after time has passed since the last logged activity.
+- Reminder intervals can be adjusted separately for each baby, or switched off. Reminders do not repeat until the related activity is logged again.
+
+### Important notes
+- Reminder intervals are editable check-ins, not a medical schedule. Follow your baby’s cues and care plan.
+
 ## [1.1.3] - 2026-12-31
 
 ### What's new

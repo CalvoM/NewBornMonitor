@@ -1,6 +1,10 @@
 package com.bazeengatech.newbornmonitor
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -56,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
 import com.bazeengatech.newbornmonitor.ui.components.NurseryCard
 import com.bazeengatech.newbornmonitor.ui.components.NurseryTopAppBar
 import com.bazeengatech.newbornmonitor.ui.theme.NewbornMonitorTheme
@@ -63,6 +69,7 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 @Serializable
 data class BackupSettingsScreenRoute(val babyID: Int = 0)
@@ -86,6 +93,8 @@ fun BackupSettingsScreen(
     val backupScheduleState by viewModel.backupScheduleState.collectAsState()
     val isCloudBusy by viewModel.isCloudBusy.collectAsState()
     val driveAuthRequest by viewModel.driveAuthRequest.collectAsState()
+    val context = LocalContext.current
+    val reminderScope = rememberCoroutineScope()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshBackupStatus()
@@ -228,6 +237,10 @@ fun BackupSettingsScreen(
             onLoadCloudConflicts = viewModel::refreshCloudConflicts,
             onResolveCloudConflict = viewModel::resolveCloudConflict,
             backupScheduleState = backupScheduleState,
+            reminderBabyId = currentBabyId,
+            onReminderSettingsChanged = {
+                reminderScope.launch { ActivityReminderScheduler.refreshForBaby(context, currentBabyId) }
+            },
             isCloudBusy = isCloudBusy,
             onLocalBackup = {
                 val fileName = "newborn_backup_${LocalDate.now()}.db"
@@ -275,6 +288,8 @@ fun BackupSettingsContent(
     onLoadCloudConflicts: () -> Unit = {},
     onResolveCloudConflict: (String, String) -> Unit = { _, _ -> },
     backupScheduleState: BackupScheduleState = BackupScheduleState(),
+    reminderBabyId: Int = 0,
+    onReminderSettingsChanged: () -> Unit = {},
     isCloudBusy: Boolean = false,
     onLocalBackup: () -> Unit = {},
     onLocalRestore: () -> Unit = {},
@@ -304,6 +319,11 @@ fun BackupSettingsContent(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        ActivityRemindersSettingsCard(
+            babyId = reminderBabyId,
+            onSettingsChanged = onReminderSettingsChanged
         )
 
         // Local Phone Storage Backup & Restore
@@ -779,6 +799,128 @@ private fun AutoBackupScheduleControls(
             }
             AutoBackupStatus.NONE, AutoBackupStatus.SUCCESS -> Unit
         }
+    }
+}
+
+@Composable
+private fun ActivityRemindersSettingsCard(
+    babyId: Int,
+    onSettingsChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    var settings by remember(babyId) {
+        mutableStateOf(ActivityReminderType.entries.associateWith { ActivityReminderPreferences.get(context, babyId, it) })
+    }
+    var intervalFor by remember { mutableStateOf<ActivityReminderType?>(null) }
+    var pendingEnable by remember { mutableStateOf<ActivityReminderType?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val type = pendingEnable
+        pendingEnable = null
+        if (granted && type != null) {
+            val setting = settings.getValue(type).copy(enabled = true)
+            ActivityReminderPreferences.set(context, babyId, type, setting)
+            settings = settings + (type to setting)
+            onSettingsChanged()
+        }
+    }
+
+    fun save(type: ActivityReminderType, setting: ActivityReminderSetting) {
+        ActivityReminderPreferences.set(context, babyId, type, setting)
+        settings = settings + (type to setting)
+        onSettingsChanged()
+    }
+
+    NurseryCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(stringResource(R.string.reminder_settings_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.reminder_settings_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ActivityReminderType.entries.forEach { type ->
+                val setting = settings.getValue(type)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(
+                                when (type) {
+                                    ActivityReminderType.FEED -> R.string.reminder_feed_label
+                                    ActivityReminderType.SLEEP -> R.string.reminder_sleep_label
+                                    ActivityReminderType.DIAPER -> R.string.reminder_diaper_label
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        TextButton(onClick = { intervalFor = type }, enabled = setting.enabled) {
+                            Text(
+                                if (setting.intervalHours == 1) {
+                                    stringResource(R.string.reminder_interval_button_one)
+                                } else {
+                                    stringResource(R.string.reminder_interval_button, setting.intervalHours)
+                                }
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = setting.enabled,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                save(type, setting.copy(enabled = false))
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                pendingEnable = type
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                save(type, setting.copy(enabled = true))
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    intervalFor?.let { type ->
+        val current = settings.getValue(type)
+        AlertDialog(
+            onDismissRequest = { intervalFor = null },
+            title = { Text(stringResource(R.string.reminder_interval_title)) },
+            text = {
+                Column {
+                    listOf(1, 2, 3, 4, 6, 8, 12, 24).forEach { hours ->
+                        TextButton(
+                            onClick = {
+                                save(type, current.copy(intervalHours = hours))
+                                intervalFor = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.reminder_interval_option, hours))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { intervalFor = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

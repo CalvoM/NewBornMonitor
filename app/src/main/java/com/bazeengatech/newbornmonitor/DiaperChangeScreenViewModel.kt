@@ -68,6 +68,9 @@ class DiaperChangeScreenViewModel(
                 notes = normalizeDiaperNotes(notes)
             )
             val newId = diaperChangeRecordRepository.insertRecord(record)
+            ActivityReminderScheduler.reschedule(
+                getApplication(), babyId, ActivityReminderType.DIAPER, record.recordedAt
+            )
             DiaperChangeWidgetProvider.requestUpdate(getApplication())
             onLogged(record.copy(id = newId.toInt()))
         }

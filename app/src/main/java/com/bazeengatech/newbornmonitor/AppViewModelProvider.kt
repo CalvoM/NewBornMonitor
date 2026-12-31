@@ -32,12 +32,14 @@ object AppViewModelProvider {
         }
         initializer {
             SleepRecordingScreenViewModel(
+                this.NewBornMonitorApplication(),
                 this.createSavedStateHandle(),
                 NewBornMonitorApplication().container.sleepingRecordRepository
             )
         }
         initializer {
             FeedingScreenViewModel(
+                this.NewBornMonitorApplication(),
                 this.createSavedStateHandle(),
                 NewBornMonitorApplication().container.breastFeedingRecordRepository,
                 NewBornMonitorApplication().container.bottleFeedingRecordRepository
@@ -45,6 +47,7 @@ object AppViewModelProvider {
         }
         initializer {
             FeedRecordingScreenViewModel(
+                this.NewBornMonitorApplication(),
                 this.createSavedStateHandle(),
                 NewBornMonitorApplication().container.breastFeedingRecordRepository
             )

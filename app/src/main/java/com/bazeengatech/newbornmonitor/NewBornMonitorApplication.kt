@@ -5,6 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 interface AppContainer {
     val babyRepository: BabyRepository
@@ -48,6 +52,9 @@ class NewBornMonitorApplication : Application() {
         container = AppDataContainer(this)
         StopWatchService.hydrateFromPrefs(this)
         createNotificationChannel()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { ActivityReminderScheduler.refreshAll(this@NewBornMonitorApplication) }
+        }
         TimerWidgetHelper.pushGeneratedPreviewsIfNeeded(this)
     }
 
@@ -77,9 +84,17 @@ class NewBornMonitorApplication : Application() {
             ).apply {
                 description = getString(R.string.auto_backup_notif_channel_desc)
             }
+            val activityReminderChannel = NotificationChannel(
+                ACTIVITY_REMINDER_CHANNEL_ID,
+                getString(R.string.reminder_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = getString(R.string.reminder_channel_description)
+            }
             notificationManager?.createNotificationChannel(timerChannel)
             notificationManager?.createNotificationChannel(timerAlertChannel)
             notificationManager?.createNotificationChannel(backupChannel)
+            notificationManager?.createNotificationChannel(activityReminderChannel)
         }
     }
 
@@ -87,5 +102,6 @@ class NewBornMonitorApplication : Application() {
         const val TIMER_CHANNEL_ID = "timer_channel"
         const val TIMER_ALERT_CHANNEL_ID = "timer_complete_channel"
         const val BACKUP_CHANNEL_ID = "backup_alerts_channel"
+        const val ACTIVITY_REMINDER_CHANNEL_ID = "activity_reminders"
     }
 }
